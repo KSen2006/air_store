@@ -1,0 +1,197 @@
+<?php
+session_start();
+include 'includes/db.php';
+include 'includes/mailer.php';
+
+// หากเข้าสู่ระบบอยู่แล้ว ให้เปลี่ยนเส้นทางกลับหน้าหลักทันที
+if (isset($_SESSION['user_id'])) {
+    header("Location: index.php");
+    exit();
+}
+
+$errors = [];
+
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $username = trim($_POST['username'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $password = trim($_POST['password'] ?? '');
+    $confirm_password = trim($_POST['confirm_password'] ?? '');
+
+    // ตรวจสอบความถูกต้องของข้อมูล
+    if (strlen($username) < 5) {
+        $errors[] = "ชื่อผู้ใช้ต้องมีอย่างน้อย 5 ตัวอักษร";
+    }
+
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $errors[] = "รูปแบบอีเมลไม่ถูกต้อง";
+    }
+
+    if (strlen($password) < 5) {
+        $errors[] = "รหัสผ่านต้องมีอย่างน้อย 5 ตัวอักษร";
+    }
+
+    if ($password !== $confirm_password) {
+        $errors[] = "รหัสผ่านและยืนยันรหัสผ่านไม่ตรงกัน";
+    }
+
+    // ตรวจสอบว่าชื่อผู้ใช้หรืออีเมลซ้ำหรือไม่
+    if (empty($errors)) {
+        $stmt = $conn->prepare("SELECT id, username, email, is_verified FROM users WHERE username = ? OR email = ? LIMIT 1");
+        $stmt->bind_param("ss", $username, $email);
+        $stmt->execute();
+        $result = $stmt->get_result();
+
+        if ($row = $result->fetch_assoc()) {
+            if (strcasecmp($row['username'], $username) === 0) {
+                $errors[] = "ชื่อผู้ใช้นี้ถูกใช้งานแล้ว กรุณาใช้ชื่ออื่น";
+            }
+            if (strcasecmp($row['email'], $email) === 0) {
+                $errors[] = "อีเมลนี้ถูกลงทะเบียนไว้ในระบบแล้ว";
+            }
+        }
+        $stmt->close();
+    }
+
+    // บันทึกข้อมูลสมาชิกใหม่ (ยังไม่เปิดใช้งาน จนกว่าจะยืนยัน OTP ทางอีเมล)
+    if (empty($errors)) {
+        $role = 'customer';
+        $is_verified = 0;
+        $otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $otp_expires_at = date('Y-m-d H:i:s', strtotime('+10 minutes'));
+        $hashed_password = password_hash($password, PASSWORD_DEFAULT);
+
+        $stmt = $conn->prepare("INSERT INTO users (username, email, password, role, is_verified, verify_otp, otp_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param("ssssiss", $username, $email, $hashed_password, $role, $is_verified, $otp, $otp_expires_at);
+
+        if ($stmt->execute()) {
+            $stmt->close();
+
+            // ส่งรหัสยืนยันตัวตนไปยังอีเมล
+            $mail_res = sendVerificationEmail($email, $username, $otp);
+
+            $_SESSION['pending_verify_email'] = $email;
+            if (($mail_res['mode'] ?? '') === 'fallback') {
+                $_SESSION['demo_otp_preview'] = $otp;
+            }
+
+            header("Location: verify_email.php");
+            exit();
+        } else {
+            $errors[] = "เกิดข้อผิดพลาดในการลงทะเบียน: " . $conn->error;
+        }
+    }
+}
+?>
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>สมัครสมาชิก - AirStore</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    main {
+      flex: 1;
+    }
+  </style>
+</head>
+<body>
+
+<?php include 'navbar.php'; ?>
+
+<main class="container py-5 d-flex align-items-center justify-content-center">
+  <div class="row w-100 justify-content-center">
+    <div class="col-md-7 col-lg-5">
+
+      <div class="card card-custom p-4 p-md-5">
+        
+        <div class="text-center mb-4">
+          <div class="d-inline-flex align-items-center justify-content-center rounded-4 bg-success bg-opacity-10 text-success mb-3" style="width: 58px; height: 58px; font-size: 1.8rem;">
+            <i class="bi bi-person-plus-fill"></i>
+          </div>
+          <h3 class="fw-bold text-dark mb-1">สมัครสมาชิก</h3>
+          <p class="text-muted small mb-0">สร้างบัญชีผู้ใช้งานใหม่และยืนยันอีเมลเพื่อเริ่มช้อปกับ AirStore</p>
+        </div>
+
+        <?php if (!empty($errors)): ?>
+          <div class="alert alert-danger shadow-sm alert-dismissible fade show mb-4 small" role="alert">
+            <ul class="mb-0 ps-3">
+              <?php foreach ($errors as $err): ?>
+                <li><?= htmlspecialchars($err) ?></li>
+              <?php endforeach; ?>
+            </ul>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        <?php endif; ?>
+
+        <form method="POST" action="">
+          <div class="mb-3">
+            <label for="username" class="form-label fw-bold text-secondary small">ชื่อผู้ใช้ (Username) <span class="text-danger">*</span></label>
+            <input type="text" id="username" name="username" class="form-control form-control-lg fs-6" 
+                   placeholder="อย่างน้อย 5 ตัวอักษร..." value="<?= htmlspecialchars($_POST['username'] ?? '') ?>" required minlength="5" autofocus>
+          </div>
+
+          <div class="mb-3">
+            <label for="email" class="form-label fw-bold text-secondary small">อีเมล (Email สำหรับรับรหัสยืนยันตัวตน) <span class="text-danger">*</span></label>
+            <input type="email" id="email" name="email" class="form-control form-control-lg fs-6" 
+                   placeholder="example@gmail.com" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>" required>
+          </div>
+
+          <div class="mb-3">
+            <label for="password" class="form-label fw-bold text-secondary small">รหัสผ่าน (Password) <span class="text-danger">*</span></label>
+            <div class="input-group">
+              <input type="password" id="password" name="password" class="form-control form-control-lg fs-6" 
+                     placeholder="อย่างน้อย 5 ตัวอักษร..." required minlength="5">
+              <button class="btn btn-outline-secondary" type="button" id="togglePasswordBtn" title="แสดง/ซ่อนรหัสผ่าน">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <label for="confirm_password" class="form-label fw-bold text-secondary small">ยืนยันรหัสผ่านอีกครั้ง <span class="text-danger">*</span></label>
+            <input type="password" id="confirm_password" name="confirm_password" class="form-control form-control-lg fs-6" 
+                   placeholder="กรอกรหัสผ่านซ้ำอีกครั้ง..." required minlength="5">
+          </div>
+
+          <button type="submit" class="btn btn-success btn-lg w-100 fw-bold shadow-sm mb-3">
+            <i class="bi bi-envelope-check-fill me-1"></i> สมัครสมาชิกและรับรหัสยืนยัน
+          </button>
+
+          <div class="text-center mt-3 pt-3 border-top">
+            <span class="text-muted small">มีบัญชีผู้ใช้งานอยู่แล้ว? </span>
+            <a href="login.php" class="text-decoration-none fw-bold">เข้าสู่ระบบที่นี่</a>
+          </div>
+        </form>
+
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<?php include 'includes/footer.php'; ?>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// สลับแสดง/ซ่อนรหัสผ่าน
+const togglePasswordBtn = document.getElementById('togglePasswordBtn');
+const passwordInput = document.getElementById('password');
+
+if (togglePasswordBtn && passwordInput) {
+  togglePasswordBtn.addEventListener('click', function () {
+    const isPassword = passwordInput.getAttribute('type') === 'password';
+    passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
+    this.innerHTML = isPassword ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+  });
+}
+</script>
+
+</body>
+</html>

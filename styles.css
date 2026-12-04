@@ -1,0 +1,133 @@
+/* การตั้งค่าเบื้องต้น */
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #f4f4f4;
+    margin: 0;
+    padding: 0;
+    color: #333;
+}
+
+/* หัวข้อ */
+h2, h3 {
+    margin: 0.5em 0;
+    color: #2c3e50;
+}
+
+a {
+    color: #2980b9;
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+/* ฟอร์มค้นหา */
+form {
+    margin: 20px auto;
+    text-align: center;
+    background-color: #2c3e50;
+    padding: 20px;
+    border-radius: 10px;
+    color: white;
+}
+
+form input[type="text"],
+form input[type="number"],
+form select {
+    padding: 8px;
+    margin: 5px;
+    width: 200px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+    background-color: #ecf0f1;
+}
+
+form button {
+    padding: 8px 15px;
+    background-color: #e74c3c; /* สีแดง */
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+
+form button:hover {
+    background-color: #c0392b; /* สีแดงเข้ม */
+}
+
+/* ลิงก์ล้างการค้นหา */
+form a {
+    margin-left: 15px;
+    color: #ff3366; /* สีชมพู */
+}
+
+form a:hover {
+    color: #e74c3c;
+}
+
+/* รายการสินค้า */
+.product-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 20px;
+    padding: 20px;
+}
+
+.product-card {
+    background-color: #ffffff;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    padding: 15px;
+    width: 220px;
+    text-align: center;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    transition: transform 0.2s ease, box-shadow 0.3s ease;
+}
+
+.product-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+}
+
+.product-card img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 5px;
+}
+
+.product-card h3 {
+    color: #2c3e50;
+}
+
+.product-card p {
+    color: #7f8c8d;
+}
+
+/* สไตล์ปุ่ม "ดูรายละเอียด" */
+.product-card a {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 8px 15px;
+    background-color: #2980b9; /* สีน้ำเงิน */
+    color: white;
+    border-radius: 5px;
+    text-decoration: none;
+}
+
+.product-card a:hover {
+    background-color: #3498db; /* สีน้ำเงินเข้ม */
+}
+
+/* การตอบสนองต่อหน้าจอมือถือ */
+@media (max-width: 600px) {
+    .product-card {
+        width: 90%;
+    }
+
+    form input, form select {
+        width: 90%;
+    }
+}
