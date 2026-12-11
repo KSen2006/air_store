@@ -3,6 +3,19 @@ session_start();
 include 'includes/db.php';
 include 'includes/mailer.php';
 
+// ฟังก์ชันเข้ารหัสรหัสผ่านแบบ AES-256 (ENC:...) เพื่อให้หน้าแอดมินกดดูรหัสผ่านได้
+if (!defined('AIRSTORE_CIPHER_KEY')) {
+    define('AIRSTORE_CIPHER_KEY', 'AirStore_Secret_Key_2026_Kornpol');
+}
+if (!function_exists('encryptUserPassword')) {
+    function encryptUserPassword($plain_password) {
+        $key = hash('sha256', AIRSTORE_CIPHER_KEY, true);
+        $iv  = openssl_random_pseudo_bytes(16);
+        $encrypted = openssl_encrypt($plain_password, 'AES-256-CBC', $key, OPENSSL_RAW_DATA, $iv);
+        return 'ENC:' . base64_encode($iv . $encrypted);
+    }
+}
+
 // หากเข้าสู่ระบบอยู่แล้ว ให้เปลี่ยนเส้นทางกลับหน้าหลักทันที
 if (isset($_SESSION['user_id'])) {
     header("Location: index.php");
@@ -58,10 +71,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $is_verified = 0;
         $otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $otp_expires_at = date('Y-m-d H:i:s', strtotime('+10 minutes'));
-        $hashed_password = password_hash($password, PASSWORD_DEFAULT);
+        $encrypted_password = encryptUserPassword($password);
 
         $stmt = $conn->prepare("INSERT INTO users (username, email, password, role, is_verified, verify_otp, otp_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
-        $stmt->bind_param("ssssiss", $username, $email, $hashed_password, $role, $is_verified, $otp, $otp_expires_at);
+        $stmt->bind_param("ssssiss", $username, $email, $encrypted_password, $role, $is_verified, $otp, $otp_expires_at);
 
         if ($stmt->execute()) {
             $stmt->close();

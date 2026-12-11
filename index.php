@@ -91,7 +91,7 @@ $brands_res = $conn->query("SELECT DISTINCT brand FROM products WHERE brand IS N
 
     /* กล่องคำนวณ BTU แบบ Frosted Glass */
     .btu-calc-card {
-      background: rgba(255, 255, 255, 0.96);
+      background: rgba(255, 255, 255, 0.97);
       backdrop-filter: blur(16px);
       border-radius: 20px;
       border: 1px solid rgba(255, 255, 255, 0.6);
@@ -215,7 +215,7 @@ $brands_res = $conn->query("SELECT DISTINCT brand FROM products WHERE brand IS N
 
 <main class="container py-4 py-md-5">
 
-  <!-- 1. HERO BANNER + โปรแกรมคำนวณ BTU อัตโนมัติ -->
+  <!-- 1. HERO BANNER + โปรแกรมคำนวณ BTU มาตรฐานวิศวกรรม -->
   <section class="hero-flagship p-4 p-lg-5 text-white mb-5">
     <div class="hero-glow-1"></div>
     <div class="hero-glow-2"></div>
@@ -223,7 +223,7 @@ $brands_res = $conn->query("SELECT DISTINCT brand FROM products WHERE brand IS N
     <div class="row align-items-center g-4 position-relative">
       
       <!-- ฝั่งซ้าย: ข้อความต้อนรับ ปุ่มหลัก และแถบสถิติ -->
-      <div class="col-lg-7">
+      <div class="col-lg-6">
         <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3" 
              style="background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.35); color: #7dd3fc; font-size: 0.85rem; font-weight: 500;">
           <i class="bi bi-snow2"></i> ประหยัดไฟเบอร์ 5 • มาตรฐานงานติดตั้งระดับมืออาชีพ
@@ -271,53 +271,90 @@ $brands_res = $conn->query("SELECT DISTINCT brand FROM products WHERE brand IS N
         </div>
       </div>
 
-      <!-- ฝั่งขวา: เครื่องคำนวณขนาด BTU ตามขนาดห้อง -->
-      <div class="col-lg-5">
+      <!-- ฝั่งขวา: เครื่องคำนวณขนาด BTU ตามขนาดและสภาพแวดล้อมห้อง -->
+      <div class="col-lg-6">
         <div class="btu-calc-card p-4 text-dark">
-          <div class="d-flex align-items-center gap-3 mb-3 pb-2 border-bottom">
-            <div class="rounded-3 bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; font-size: 1.35rem;">
-              <i class="bi bi-calculator-fill"></i>
+          <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
+            <div class="d-flex align-items-center gap-3">
+              <div class="rounded-3 bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center" style="width: 44px; height: 44px; font-size: 1.35rem;">
+                <i class="bi bi-calculator-fill"></i>
+              </div>
+              <div>
+                <h5 class="fw-bold mb-0 text-primary">คำนวณขนาด BTU อัจฉริยะ</h5>
+                <small class="text-muted">คำนวณตามขนาดพื้นที่ ความสูงเพดาน ทิศแดด และจำนวนคน</small>
+              </div>
             </div>
-            <div>
-              <h5 class="fw-bold mb-0 text-primary">คำนวณขนาด BTU อัจฉริยะ</h5>
-              <small class="text-muted">เลือกแอร์ให้พอดีห้อง เย็นฉ่ำ ประหยัดไฟสูงสุด</small>
+            <button type="button" id="btnResetBtu" class="btn btn-sm btn-outline-secondary" title="รีเซ็ตค่าเริ่มต้น">
+              <i class="bi bi-arrow-counterclockwise"></i>
+            </button>
+          </div>
+
+          <!-- แถวที่ 1: กว้าง / ยาว / ความสูงเพดาน -->
+          <div class="row g-2 mb-2">
+            <div class="col-4">
+              <label class="form-label small fw-semibold text-secondary mb-1">กว้าง (ม.)</label>
+              <input type="number" id="roomWidth" class="form-control form-control-sm" placeholder="4" min="1" max="50" step="0.5" value="4">
+            </div>
+            <div class="col-4">
+              <label class="form-label small fw-semibold text-secondary mb-1">ยาว (ม.)</label>
+              <input type="number" id="roomLength" class="form-control form-control-sm" placeholder="5" min="1" max="50" step="0.5" value="5">
+            </div>
+            <div class="col-4">
+              <label class="form-label small fw-semibold text-secondary mb-1">สูงเพดาน (ม.)</label>
+              <input type="number" id="roomHeight" class="form-control form-control-sm" placeholder="2.8" min="2" max="10" step="0.1" value="2.8">
             </div>
           </div>
 
-          <div class="row g-2 mb-3">
-            <div class="col-6">
-              <label class="form-label small fw-semibold text-secondary mb-1">ความกว้างห้อง (เมตร)</label>
-              <div class="input-group input-group-sm">
-                <input type="number" id="roomWidth" class="form-control" placeholder="4" min="1" step="0.5" value="4">
-                <span class="input-group-text">ม.</span>
-              </div>
-            </div>
-            <div class="col-6">
-              <label class="form-label small fw-semibold text-secondary mb-1">ความยาวห้อง (เมตร)</label>
-              <div class="input-group input-group-sm">
-                <input type="number" id="roomLength" class="form-control" placeholder="5" min="1" step="0.5" value="5">
-                <span class="input-group-text">ม.</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="mb-3">
+          <!-- แถวที่ 2: ลักษณะห้อง -->
+          <div class="mb-2">
             <label class="form-label small fw-semibold text-secondary mb-1">ลักษณะการใช้งานห้อง</label>
             <select id="roomType" class="form-select form-select-sm">
-              <option value="750">ห้องนอน / ไม่โดนแดดจัด (ตัวคูณ 750)</option>
-              <option value="850">ห้องนั่งเล่น / โดนแดดช่วงบ่าย (ตัวคูณ 850)</option>
-              <option value="1000">ร้านค้า / สำนักงาน / เพดานสูง (ตัวคูณ 1,000)</option>
+              <option value="750">ห้องนอน (ใช้กลางคืนเป็นหลัก • ตัวคูณ 750)</option>
+              <option value="850">ห้องนั่งเล่น / ห้องทำงาน (ใช้กลางวัน • ตัวคูณ 850)</option>
+              <option value="1000">ร้านค้า / สำนักงาน / ห้องประชุม (เปิดประตูบ่อย • ตัวคูณ 1,000)</option>
             </select>
           </div>
 
-          <div class="p-3 rounded-4 bg-primary bg-opacity-10 border border-primary border-opacity-25 text-center mb-3">
-            <div class="small text-secondary">ขนาด BTU ที่แนะนำสำหรับพื้นที่ <strong id="areaResult">20</strong> ตร.ม.</div>
-            <div class="fs-3 fw-bold text-primary my-1" id="btuResult">15,000 BTU</div>
-            <div class="small text-muted" id="btuRangeSuggest">(แนะนำรุ่นขนาด 12,000 - 18,000 BTU)</div>
+          <!-- แถวที่ 3: ทิศรับแดด / จำนวนคน / ระบบแอร์ -->
+          <div class="row g-2 mb-3">
+            <div class="col-sm-5">
+              <label class="form-label small fw-semibold text-secondary mb-1">ทิศทางแสงแดด</label>
+              <select id="sunExposure" class="form-select form-select-sm">
+                <option value="1.00">ร่ม / ทิศเหนือ-ตะวันออก (+0%)</option>
+                <option value="1.10">โดนแดดปานกลาง (+10%)</option>
+                <option value="1.15">โดนแดดบ่ายจัด ทิศตะวันตก/ใต้ (+15%)</option>
+              </select>
+            </div>
+            <div class="col-6 col-sm-3">
+              <label class="form-label small fw-semibold text-secondary mb-1">จำนวนคน</label>
+              <div class="input-group input-group-sm">
+                <input type="number" id="peopleCount" class="form-control" min="1" max="50" step="1" value="2">
+                <span class="input-group-text">คน</span>
+              </div>
+            </div>
+            <div class="col-6 col-sm-4">
+              <label class="form-label small fw-semibold text-secondary mb-1">ระบบแอร์</label>
+              <select id="acSystem" class="form-select form-select-sm">
+                <option value="inverter">Inverter (ประหยัดไฟ)</option>
+                <option value="fixed">Fixed Speed (ธรรมดา)</option>
+              </select>
+            </div>
           </div>
 
-          <a href="product.php" id="btnFindByBtu" class="btn btn-primary w-100 fw-bold py-2">
-            <i class="bi bi-search me-1"></i> ค้นหาแอร์รุ่นที่เหมาะสม
+          <!-- กล่องสรุปผลคำนวณ -->
+          <div class="p-3 rounded-4 bg-primary bg-opacity-10 border border-primary border-opacity-25 text-center mb-3">
+            <div class="small text-secondary">
+              พื้นที่ <strong id="areaResult">20</strong> ตร.ม. • ค่าคำนวณจริง <strong id="rawBtuResult">15,000</strong> BTU
+            </div>
+            <div class="fs-3 fw-bold text-primary my-1" id="btuResult">15,000 BTU</div>
+            <div class="small fw-semibold text-dark" id="btuRangeSuggest">แนะนำรุ่นมาตรฐานขนาด 15,000 BTU (Inverter)</div>
+            <div class="text-muted mt-1" style="font-size: 0.74rem;" id="btuFormulaDetail">
+              ฐาน 15,000 BTU
+            </div>
+          </div>
+
+          <a href="product.php?btu=15000&stock_filter=instock" id="btnFindByBtu" class="btn btn-primary w-100 fw-bold py-2">
+            <i class="bi bi-search me-1"></i> ค้นหาแอร์ขนาด 15,000 BTU ที่พร้อมส่ง
           </a>
         </div>
       </div>
@@ -377,7 +414,7 @@ $brands_res = $conn->query("SELECT DISTINCT brand FROM products WHERE brand IS N
     <div class="d-flex flex-wrap gap-2">
       <a href="product.php" class="brand-pill"><i class="bi bi-grid-fill"></i> ทุกแบรนด์</a>
       <?php while ($b = $brands_res->fetch_assoc()): ?>
-        <a href="product.php?search=<?= urlencode($b['brand']) ?>" class="brand-pill">
+        <a href="product.php?brand=<?= urlencode($b['brand']) ?>" class="brand-pill">
           <i class="bi bi-snow2 text-info"></i> <?= htmlspecialchars($b['brand']) ?>
         </a>
       <?php endwhile; ?>
@@ -493,46 +530,94 @@ $brands_res = $conn->query("SELECT DISTINCT brand FROM products WHERE brand IS N
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+// พิกัดขนาด BTU มาตรฐานของเครื่องปรับอากาศในท้องตลาด
+const STANDARD_BTU_SIZES = [9000, 12000, 15000, 18000, 24000, 30000, 36000];
+
 function calculateAirBTU() {
-  const w = parseFloat(document.getElementById('roomWidth').value) || 0;
-  const l = parseFloat(document.getElementById('roomLength').value) || 0;
-  const factor = parseInt(document.getElementById('roomType').value) || 750;
+  const w         = Math.max(0, parseFloat(document.getElementById('roomWidth').value) || 0);
+  const l         = Math.max(0, parseFloat(document.getElementById('roomLength').value) || 0);
+  const h         = Math.max(2, parseFloat(document.getElementById('roomHeight').value) || 2.8);
+  const factor    = parseInt(document.getElementById('roomType').value) || 750;
+  const sunFactor = parseFloat(document.getElementById('sunExposure').value) || 1.00;
+  const people    = Math.max(1, parseInt(document.getElementById('peopleCount').value) || 2);
+  const acSystem  = document.getElementById('acSystem').value || 'inverter';
 
-  const area = w * l;
-  const btu = Math.round(area * factor);
+  // 1. พื้นที่ห้อง (ตร.ม.) และค่า BTU พื้นฐาน
+  const area    = w * l;
+  const baseBtu = area * factor;
 
-  document.getElementById('areaResult').textContent = area.toFixed(1).replace(/\.0$/, '');
-  document.getElementById('btuResult').textContent = btu.toLocaleString() + ' BTU';
+  // 2. ตัวคูณปรับแก้ความสูงเพดาน (มาตรฐานอิงที่ความสูง 3.0 เมตร หากสูงกว่า 3 เมตรคิดสัดส่วนเพิ่ม)
+  const heightFactor = (h > 3.0) ? (h / 3.0) : 1.0;
 
-  let standardBtu = '9000';
-  let suggestText = '(แนะนำรุ่นขนาด 9,000 BTU)';
-  if (btu <= 9500) {
-    standardBtu = '9000';
-    suggestText = '(แนะนำรุ่นขนาด 9,000 BTU)';
-  } else if (btu <= 13000) {
-    standardBtu = '12000';
-    suggestText = '(แนะนำรุ่นขนาด 12,000 BTU)';
-  } else if (btu <= 16500) {
-    standardBtu = '15000';
-    suggestText = '(แนะนำรุ่นขนาด 15,000 - 18,000 BTU)';
-  } else if (btu <= 19500) {
-    standardBtu = '18000';
-    suggestText = '(แนะนำรุ่นขนาด 18,000 BTU)';
-  } else if (btu <= 25000) {
-    standardBtu = '24000';
-    suggestText = '(แนะนำรุ่นขนาด 24,000 BTU)';
-  } else {
-    standardBtu = '24000';
-    suggestText = '(แนะนำรุ่นขนาด 24,000 - 30,000+ BTU)';
+  // 3. ภาระความร้อนจากจำนวนคน (มาตรฐานรองรับ 2 คน เกินจากนั้นบวก 600 BTU/คน)
+  const extraPeople    = Math.max(0, people - 2);
+  const extraPeopleBtu = extraPeople * 600;
+
+  // 4. รวมค่า BTU ที่คำนวณได้จริง
+  const rawBtu = Math.round((baseBtu * heightFactor * sunFactor) + extraPeopleBtu);
+
+  // 5. เทียบหาขนาดแอร์มาตรฐานที่เหมาะสม
+  const tolerance = (acSystem === 'inverter') ? 1.05 : 1.00;
+  let recommendedBtu = STANDARD_BTU_SIZES[STANDARD_BTU_SIZES.length - 1];
+  for (let i = 0; i < STANDARD_BTU_SIZES.length; i++) {
+    if (rawBtu <= STANDARD_BTU_SIZES[i] * tolerance) {
+      recommendedBtu = STANDARD_BTU_SIZES[i];
+      break;
+    }
   }
 
-  document.getElementById('btuRangeSuggest').textContent = suggestText;
-  document.getElementById('btnFindByBtu').href = 'product.php?search=' + standardBtu;
+  // หาขนาดถัดไปสำหรับแนะนำช่วงรุ่น
+  const recIndex = STANDARD_BTU_SIZES.indexOf(recommendedBtu);
+  const nextBtu  = (recIndex >= 0 && recIndex < STANDARD_BTU_SIZES.length - 1)
+    ? STANDARD_BTU_SIZES[recIndex + 1]
+    : null;
+
+  // อัปเดตผลลัพธ์บนหน้าจอ
+  document.getElementById('areaResult').textContent    = area.toFixed(1).replace(/\.0$/, '');
+  document.getElementById('rawBtuResult').textContent  = rawBtu.toLocaleString();
+  document.getElementById('btuResult').textContent     = recommendedBtu.toLocaleString() + ' BTU';
+
+  const sysLabel = (acSystem === 'inverter') ? 'Inverter' : 'Fixed Speed';
+  if (rawBtu > 36000) {
+    document.getElementById('btuRangeSuggest').textContent = 'พื้นที่ขนาดใหญ่ แนะนำติดตั้งแอร์ 2 เครื่องรวม ' + rawBtu.toLocaleString() + ' BTU ขึ้นไป';
+  } else if (nextBtu && rawBtu > recommendedBtu * 0.92) {
+    document.getElementById('btuRangeSuggest').textContent = `แนะนำรุ่น ${recommendedBtu.toLocaleString()} - ${nextBtu.toLocaleString()} BTU (${sysLabel})`;
+  } else {
+    document.getElementById('btuRangeSuggest').textContent = `แนะนำรุ่นมาตรฐานขนาด ${recommendedBtu.toLocaleString()} BTU (${sysLabel})`;
+  }
+
+  // สรุปที่มาของสูตรคำนวณ
+  const details = [`ฐาน ${Math.round(baseBtu).toLocaleString()} BTU`];
+  if (h > 3.0) details.push(`เพดานสูง ${h} ม. (×${heightFactor.toFixed(2)})`);
+  if (sunFactor > 1.0) details.push(`รับแดด +${Math.round((sunFactor - 1) * 100)}%`);
+  if (extraPeople > 0) details.push(`คนเพิ่ม ${extraPeople} คน (+${extraPeopleBtu.toLocaleString()} BTU)`);
+  document.getElementById('btuFormulaDetail').textContent = details.join(' • ');
+
+  // อัปเดตลิงก์ปุ่มค้นหาสินค้าให้ตรงกับตัวกรองของ product.php
+  const btnFind = document.getElementById('btnFindByBtu');
+  const filterBtuValue = (recommendedBtu >= 30000) ? '30000' : recommendedBtu;
+  btnFind.href = `product.php?btu=${filterBtuValue}&stock_filter=instock`;
+  btnFind.innerHTML = `<i class="bi bi-search me-1"></i> ค้นหาแอร์ขนาด ${recommendedBtu.toLocaleString()} BTU ที่พร้อมส่ง`;
 }
 
-document.getElementById('roomWidth').addEventListener('input', calculateAirBTU);
-document.getElementById('roomLength').addEventListener('input', calculateAirBTU);
-document.getElementById('roomType').addEventListener('change', calculateAirBTU);
+['roomWidth', 'roomLength', 'roomHeight', 'peopleCount'].forEach(id => {
+  document.getElementById(id).addEventListener('input', calculateAirBTU);
+});
+['roomType', 'sunExposure', 'acSystem'].forEach(id => {
+  document.getElementById(id).addEventListener('change', calculateAirBTU);
+});
+
+document.getElementById('btnResetBtu').addEventListener('click', function () {
+  document.getElementById('roomWidth').value   = 4;
+  document.getElementById('roomLength').value  = 5;
+  document.getElementById('roomHeight').value  = 2.8;
+  document.getElementById('roomType').value    = '750';
+  document.getElementById('sunExposure').value = '1.00';
+  document.getElementById('peopleCount').value = 2;
+  document.getElementById('acSystem').value    = 'inverter';
+  calculateAirBTU();
+});
+
 calculateAirBTU();
 </script>
 </body>

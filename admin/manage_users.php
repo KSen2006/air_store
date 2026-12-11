@@ -7,6 +7,9 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
 }
 
 include '../includes/db.php';
+if (file_exists('../includes/mailer.php')) {
+    include '../includes/mailer.php';
+}
 
 // สำรองฟังก์ชันเผื่อยังไม่ได้เพิ่มใน includes/db.php
 if (!defined('AIRSTORE_CIPHER_KEY')) {
@@ -54,14 +57,18 @@ $current_admin_id = (int)$_SESSION['user_id'];
 $msg = $_GET['msg'] ?? '';
 $err = '';
 
-// ตรวจสอบว่าตาราง users มีคอลัมน์ email และ is_verified หรือไม่
-$has_email_col = false;
+// ตรวจสอบโครงสร้างคอลัมน์ในตาราง users
+$has_email_col    = false;
 $has_verified_col = false;
+$has_otp_col      = false;
+$has_otp_exp_col  = false;
 $col_res = @$conn->query("SHOW COLUMNS FROM users");
 if ($col_res) {
     while ($c = $col_res->fetch_assoc()) {
         if ($c['Field'] === 'email') $has_email_col = true;
         if ($c['Field'] === 'is_verified') $has_verified_col = true;
+        if ($c['Field'] === 'verify_otp') $has_otp_col = true;
+        if ($c['Field'] === 'otp_expires_at') $has_otp_exp_col = true;
     }
 }
 
@@ -96,11 +103,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
     $valid = ($target_data && verifyUserPassword($old_pass, $target_data['password']));
 
+    if ($valid && preg_match('/^\$2[ayb]\$\d{2}\$/', (string)$target_data['password'])) {
+        $upgraded_enc = encryptUserPassword($old_pass);
+        $stmt_mig = $conn->prepare("UPDATE users SET password = ? WHERE id = ?");
+        $stmt_mig->bind_param("si", $upgraded_enc, $target_id);
+        $stmt_mig->execute();
+        $stmt_mig->close();
+    }
+
     echo json_encode(['success' => $valid]);
     exit();
 }
 
-// 2A. จัดการแก้ไขอีเมลแยกเฉพาะส่วน
+// 2A. จัดการแก้ไขอีเมลแยกเฉพาะส่วน (บังคับยืนยัน OTP อีเมลใหม่ทุกครั้ง เพื่อป้องกันข้อมูลผิดพลาด)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_email') {
     $target_user_id  = (int)($_POST['target_user_id'] ?? 0);
     $new_email       = trim($_POST['new_email'] ?? '');
@@ -111,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     } elseif ($target_user_id <= 0) {
         $err = "ไม่พบบัญชีผู้ใช้งานที่ต้องการแก้ไขอีเมล";
     } else {
-        $stmt_target = $conn->prepare("SELECT role FROM users WHERE id = ?");
+        $stmt_target = $conn->prepare("SELECT username, role FROM users WHERE id = ?");
         $stmt_target->bind_param("i", $target_user_id);
         $stmt_target->execute();
         $target_row = $stmt_target->get_result()->fetch_assoc();
@@ -153,32 +168,101 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
             if ($auth_ok) {
                 if ($new_email === '') {
-                    $sql_email = $has_verified_col
-                        ? "UPDATE users SET email = NULL, is_verified = 0 WHERE id = ?"
-                        : "UPDATE users SET email = NULL WHERE id = ?";
-                    $stmt_up = $conn->prepare($sql_email);
-                    $stmt_up->bind_param("i", $target_user_id);
-                } else {
-                    $sql_email = $has_verified_col
-                        ? "UPDATE users SET email = ?, is_verified = 1 WHERE id = ?"
-                        : "UPDATE users SET email = ? WHERE id = ?";
-                    $stmt_up = $conn->prepare($sql_email);
-                    $stmt_up->bind_param("si", $new_email, $target_user_id);
-                }
+                    // กรณีลบอีเมลออกจากบัญชี
+                    $set_parts = ["email = NULL"];
+                    if ($has_verified_col) $set_parts[] = "is_verified = 0";
+                    if ($has_otp_col)      $set_parts[] = "verify_otp = NULL";
+                    if ($has_otp_exp_col)  $set_parts[] = "otp_expires_at = NULL";
 
-                if ($stmt_up->execute()) {
-                    $stmt_up->close();
-                    header("Location: manage_users.php?msg=email_updated");
-                    exit();
+                    $stmt_up = $conn->prepare("UPDATE users SET " . implode(', ', $set_parts) . " WHERE id = ?");
+                    $stmt_up->bind_param("i", $target_user_id);
+
+                    if ($stmt_up->execute()) {
+                        $stmt_up->close();
+                        header("Location: manage_users.php?msg=email_removed");
+                        exit();
+                    } else {
+                        $err = "เกิดข้อผิดพลาดในการลบอีเมล: " . $conn->error;
+                    }
                 } else {
-                    $err = "เกิดข้อผิดพลาดในการอัปเดตอีเมล: " . $conn->error;
+                    // กรณีเพิ่ม/เปลี่ยนอีเมลใหม่ -> บังคับสถานะเป็นรอยืนยัน OTP (is_verified = 0) และส่งรหัส OTP ไปยังอีเมลใหม่
+                    $otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+                    $otp_expires_at = date('Y-m-d H:i:s', strtotime('+10 minutes'));
+
+                    if ($has_verified_col && $has_otp_col && $has_otp_exp_col) {
+                        $stmt_up = $conn->prepare("UPDATE users SET email = ?, is_verified = 0, verify_otp = ?, otp_expires_at = ? WHERE id = ?");
+                        $stmt_up->bind_param("sssi", $new_email, $otp, $otp_expires_at, $target_user_id);
+                    } elseif ($has_verified_col) {
+                        $stmt_up = $conn->prepare("UPDATE users SET email = ?, is_verified = 0 WHERE id = ?");
+                        $stmt_up->bind_param("si", $new_email, $target_user_id);
+                    } else {
+                        $stmt_up = $conn->prepare("UPDATE users SET email = ? WHERE id = ?");
+                        $stmt_up->bind_param("si", $new_email, $target_user_id);
+                    }
+
+                    if ($stmt_up->execute()) {
+                        $stmt_up->close();
+
+                        if (function_exists('sendVerificationEmail')) {
+                            $mail_res = sendVerificationEmail($new_email, $target_row['username'], $otp);
+                            if (($mail_res['mode'] ?? '') === 'fallback') {
+                                $_SESSION['admin_demo_otp'] = $otp;
+                            } else {
+                                unset($_SESSION['admin_demo_otp']);
+                            }
+                        }
+
+                        header("Location: manage_users.php?msg=email_pending_otp");
+                        exit();
+                    } else {
+                        $err = "เกิดข้อผิดพลาดในการอัปเดตอีเมล: " . $conn->error;
+                    }
                 }
             }
         }
     }
 }
 
-// 2B. จัดการเปลี่ยนรหัสผ่านใหม่ (ต้องยืนยันรหัสผ่านเดิมให้ถูกต้องก่อนเสมอ)
+// 2A-2. ส่งรหัสยืนยัน OTP ซ้ำสำหรับบัญชีที่ยังรอยืนยันอีเมล
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'resend_user_otp') {
+    $target_user_id = (int)($_POST['target_user_id'] ?? 0);
+
+    if ($target_user_id > 0 && $has_email_col) {
+        $stmt_t = $conn->prepare("SELECT username, email FROM users WHERE id = ?");
+        $stmt_t->bind_param("i", $target_user_id);
+        $stmt_t->execute();
+        $u_row = $stmt_t->get_result()->fetch_assoc();
+        $stmt_t->close();
+
+        if ($u_row && !empty($u_row['email'])) {
+            $otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+            $otp_expires_at = date('Y-m-d H:i:s', strtotime('+10 minutes'));
+
+            if ($has_verified_col && $has_otp_col && $has_otp_exp_col) {
+                $stmt_r = $conn->prepare("UPDATE users SET is_verified = 0, verify_otp = ?, otp_expires_at = ? WHERE id = ?");
+                $stmt_r->bind_param("ssi", $otp, $otp_expires_at, $target_user_id);
+                $stmt_r->execute();
+                $stmt_r->close();
+            }
+
+            if (function_exists('sendVerificationEmail')) {
+                $mail_res = sendVerificationEmail($u_row['email'], $u_row['username'], $otp);
+                if (($mail_res['mode'] ?? '') === 'fallback') {
+                    $_SESSION['admin_demo_otp'] = $otp;
+                } else {
+                    unset($_SESSION['admin_demo_otp']);
+                }
+            }
+
+            header("Location: manage_users.php?msg=otp_resent");
+            exit();
+        } else {
+            $err = "ไม่พบอีเมลของบัญชีผู้ใช้งานนี้";
+        }
+    }
+}
+
+// 2B. จัดการเปลี่ยนรหัสผ่านใหม่
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_password') {
     $target_user_id   = (int)($_POST['target_user_id'] ?? 0);
     $old_password     = $_POST['old_password'] ?? '';
@@ -188,8 +272,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
     if ($target_user_id <= 0) {
         $err = "ไม่พบบัญชีผู้ใช้งานที่ต้องการเปลี่ยนรหัสผ่าน";
-    } elseif ($old_password === '') {
-        $err = "กรุณากรอกรหัสผ่านเดิมเพื่อยืนยันก่อนเปลี่ยนรหัสผ่านใหม่";
     } elseif (strlen($new_password) < 5) {
         $err = "รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 5 ตัวอักษร";
     } elseif ($new_password !== $confirm_password) {
@@ -203,42 +285,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
         if (!$target_row) {
             $err = "ไม่พบข้อมูลผู้ใช้งานในระบบ";
-        } elseif (!verifyUserPassword($old_password, $target_row['password'])) {
-            $err = "รหัสผ่านเดิมไม่ถูกต้อง ไม่สามารถเปลี่ยนรหัสผ่านใหม่ได้";
         } else {
-            $auth_ok = true;
+            $is_legacy_bcrypt = (bool)preg_match('/^\$2[ayb]\$\d{2}\$/', (string)$target_row['password']);
 
-            if ($target_row['role'] === 'admin') {
-                $stmt_me = $conn->prepare("SELECT password FROM users WHERE id = ?");
-                $stmt_me->bind_param("i", $current_admin_id);
-                $stmt_me->execute();
-                $me_data = $stmt_me->get_result()->fetch_assoc();
-                $stmt_me->close();
+            if (!$is_legacy_bcrypt && $old_password === '') {
+                $err = "กรุณากรอกรหัสผ่านเดิมเพื่อยืนยันก่อนเปลี่ยนรหัสผ่านใหม่";
+            } elseif (!$is_legacy_bcrypt && !verifyUserPassword($old_password, $target_row['password'])) {
+                $err = "รหัสผ่านเดิมไม่ถูกต้อง ไม่สามารถเปลี่ยนรหัสผ่านใหม่ได้";
+            } else {
+                $auth_ok = true;
 
-                if (!$me_data || !verifyUserPassword($admin_auth_pass, $me_data['password'])) {
-                    $auth_ok = false;
-                    $err = "รหัสผ่านยืนยันสิทธิ์ผู้ดูแลระบบไม่ถูกต้อง";
+                if ($target_row['role'] === 'admin') {
+                    $stmt_me = $conn->prepare("SELECT password FROM users WHERE id = ?");
+                    $stmt_me->bind_param("i", $current_admin_id);
+                    $stmt_me->execute();
+                    $me_data = $stmt_me->get_result()->fetch_assoc();
+                    $stmt_me->close();
+
+                    if (!$me_data || !verifyUserPassword($admin_auth_pass, $me_data['password'])) {
+                        $auth_ok = false;
+                        $err = "รหัสผ่านยืนยันสิทธิ์ผู้ดูแลระบบไม่ถูกต้อง";
+                    }
                 }
-            }
 
-            if ($auth_ok) {
-                $encrypted_password = encryptUserPassword($new_password);
-                $stmt_up = $conn->prepare("UPDATE users SET password = ? WHERE id = ?");
-                $stmt_up->bind_param("si", $encrypted_password, $target_user_id);
+                if ($auth_ok) {
+                    $encrypted_password = encryptUserPassword($new_password);
+                    $stmt_up = $conn->prepare("UPDATE users SET password = ? WHERE id = ?");
+                    $stmt_up->bind_param("si", $encrypted_password, $target_user_id);
 
-                if ($stmt_up->execute()) {
-                    $stmt_up->close();
-                    header("Location: manage_users.php?msg=pass_updated");
-                    exit();
-                } else {
-                    $err = "เกิดข้อผิดพลาดในการอัปเดตรหัสผ่าน: " . $conn->error;
+                    if ($stmt_up->execute()) {
+                        $stmt_up->close();
+                        header("Location: manage_users.php?msg=pass_updated");
+                        exit();
+                    } else {
+                        $err = "เกิดข้อผิดพลาดในการอัปเดตรหัสผ่าน: " . $conn->error;
+                    }
                 }
             }
         }
     }
 }
 
-// 3. จัดการการลบผู้ใช้ (หากเป็น Admin ต้องตรวจสอบรหัสผ่านยืนยันสิทธิ์)
+// 3. จัดการการลบผู้ใช้
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete_user') {
     $delete_id = (int)($_POST['delete_user_id'] ?? 0);
     $admin_auth_pass = $_POST['admin_auth_pass'] ?? '';
@@ -356,6 +444,9 @@ $stmt->bind_param($types_query, ...$params_query);
 $stmt->execute();
 $result = $stmt->get_result();
 
+$demo_otp_code = $_SESSION['admin_demo_otp'] ?? '';
+unset($_SESSION['admin_demo_otp']);
+
 function makePageUrl($p, $search, $role_filter, $sort, $order) {
     return '?' . http_build_query([
         'page' => $p,
@@ -416,6 +507,7 @@ function makePageUrl($p, $search, $role_filter, $sort, $order) {
       border-radius: 8px;
       font-weight: 600;
       cursor: pointer;
+      display: inline-block;
     }
     [data-theme="dark"] .badge-legacy-hash {
       background-color: rgba(251, 191, 36, 0.16);
@@ -466,9 +558,25 @@ function makePageUrl($p, $search, $role_filter, $sort, $order) {
   </div>
 
   <!-- ข้อความแจ้งเตือนผลลัพธ์ -->
-  <?php if ($msg === 'email_updated'): ?>
+  <?php if ($msg === 'email_pending_otp'): ?>
+    <div class="alert alert-warning alert-dismissible fade show shadow-sm" role="alert">
+      📩 บันทึกอีเมลใหม่และส่งรหัสยืนยัน <strong>OTP 6 หลัก</strong> ไปยังอีเมลใหม่เรียบร้อยแล้ว (บัญชีนี้ต้องยืนยัน OTP ในครั้งถัดไปก่อนเข้าใช้งาน)
+      <?php if ($demo_otp_code !== ''): ?>
+        <span class="badge bg-dark ms-2">รหัส OTP ทดสอบ: <?= htmlspecialchars($demo_otp_code) ?></span>
+      <?php endif; ?>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  <?php elseif ($msg === 'otp_resent'): ?>
+    <div class="alert alert-info alert-dismissible fade show shadow-sm" role="alert">
+      📨 ส่งรหัสยืนยัน <strong>OTP 6 หลัก</strong> ใหม่ไปยังอีเมลของผู้ใช้งานเรียบร้อยแล้ว
+      <?php if ($demo_otp_code !== ''): ?>
+        <span class="badge bg-dark ms-2">รหัส OTP ทดสอบ: <?= htmlspecialchars($demo_otp_code) ?></span>
+      <?php endif; ?>
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  <?php elseif ($msg === 'email_removed'): ?>
     <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
-      ✅ อัปเดตอีเมลผู้ใช้งานเรียบร้อยแล้ว
+      ✅ ลบข้อมูลอีเมลออกจากบัญชีผู้ใช้งานเรียบร้อยแล้ว
       <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
   <?php elseif ($msg === 'pass_updated'): ?>
@@ -527,9 +635,9 @@ function makePageUrl($p, $search, $role_filter, $sort, $order) {
               <a href="?<?= http_build_query(array_merge($_GET, ['sort' => 'username', 'order' => $next_order])) ?>">ชื่อผู้ใช้ (Username)</a>
             </th>
             <?php if ($has_email_col): ?>
-              <th class="text-center" style="width: 235px;">อีเมล / สถานะยืนยัน</th>
+              <th class="text-center" style="width: 245px;">อีเมล / สถานะยืนยัน</th>
             <?php endif; ?>
-            <th style="width: 215px;">รหัสผ่าน</th>
+            <th style="width: 225px;">รหัสผ่าน</th>
             <th style="width: 135px;">
               <a href="?<?= http_build_query(array_merge($_GET, ['sort' => 'role', 'order' => $next_order])) ?>">บทบาท</a>
             </th>
@@ -541,6 +649,7 @@ function makePageUrl($p, $search, $role_filter, $sort, $order) {
             <?php while ($user = $result->fetch_assoc()): ?>
               <?php
                 $plain_password = decryptUserPassword($user['password']);
+                $is_legacy_hash = ($plain_password === null);
                 $user_email_val = $has_email_col ? ($user['email'] ?? '') : '';
               ?>
               <tr>
@@ -571,7 +680,14 @@ function makePageUrl($p, $search, $role_filter, $sort, $order) {
                         <?php if ((int)$user['is_verified'] === 1): ?>
                           <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 mt-1">✅ ยืนยันอีเมลแล้ว</span>
                         <?php else: ?>
-                          <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 mt-1">⏳ รอยืนยัน OTP</span>
+                          <div class="mt-1 d-inline-flex align-items-center gap-1">
+                            <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25">⏳ รอยืนยัน OTP</span>
+                            <form method="POST" action="" class="d-inline">
+                              <input type="hidden" name="action" value="resend_user_otp">
+                              <input type="hidden" name="target_user_id" value="<?= $user['id'] ?>">
+                              <button type="submit" class="btn btn-link btn-sm p-0 text-decoration-none small" title="ส่งรหัส OTP ใหม่">ส่งซ้ำ</button>
+                            </form>
+                          </div>
                         <?php endif; ?>
                       <?php endif; ?>
                     <?php else: ?>
@@ -580,9 +696,9 @@ function makePageUrl($p, $search, $role_filter, $sort, $order) {
                   </td>
                 <?php endif; ?>
                 
-                <!-- ช่องรหัสผ่าน: ซ่อนเป็น •••••••• ทั้งหมด และบังคับใส่รหัสผ่านหากเป็น Admin -->
+                <!-- ช่องรหัสผ่าน -->
                 <td class="text-center">
-                  <?php if ($plain_password !== null): ?>
+                  <?php if (!$is_legacy_hash): ?>
                     <span id="pass-text-<?= $user['id'] ?>" class="secret-box me-1">••••••••</span>
                     <button type="button" 
                             class="btn btn-sm btn-outline-secondary py-0 px-2"
@@ -599,7 +715,8 @@ function makePageUrl($p, $search, $role_filter, $sort, $order) {
                           data-userid="<?= $user['id'] ?>"
                           data-username="<?= htmlspecialchars($user['username']) ?>"
                           data-role="<?= $user['role'] ?>"
-                          title="บัญชีนี้ใช้รหัส Bcrypt แบบเก่า คลิกเพื่อตั้งรหัสผ่านใหม่ให้กดเปิดดูได้">
+                          data-legacy="1"
+                          title="บัญชีนี้ใช้รหัส Bcrypt แบบเก่า คลิกเพื่อตั้งรหัสผ่านใหม่ให้กดเปิดดูได้ทันที">
                       ⚠️ Bcrypt เก่า (คลิกตั้งรหัสใหม่)
                     </span>
                   <?php endif; ?>
@@ -622,7 +739,7 @@ function makePageUrl($p, $search, $role_filter, $sort, $order) {
                               data-userid="<?= $user['id'] ?>"
                               data-username="<?= htmlspecialchars($user['username']) ?>"
                               data-role="<?= $user['role'] ?>"
-                              data-email="<?= htmlspecialchars($user_email_val) ?>">
+                              data-hasemail="<?= !empty($user_email_val) ? '1' : '0' ?>">
                         📧 อีเมล
                       </button>
                     <?php endif; ?>
@@ -632,7 +749,8 @@ function makePageUrl($p, $search, $role_filter, $sort, $order) {
                             data-bs-target="#editPasswordModal"
                             data-userid="<?= $user['id'] ?>"
                             data-username="<?= htmlspecialchars($user['username']) ?>"
-                            data-role="<?= $user['role'] ?>">
+                            data-role="<?= $user['role'] ?>"
+                            data-legacy="<?= $is_legacy_hash ? '1' : '0' ?>">
                       🔑 รหัสผ่าน
                     </button>
 
@@ -711,9 +829,11 @@ function makePageUrl($p, $search, $role_filter, $sort, $order) {
           </p>
 
           <div class="mb-3">
-            <label for="new_email" class="form-label fw-bold small">อีเมล (Email):</label>
-            <input type="email" name="new_email" id="new_email" class="form-control" placeholder="example@email.com (เว้นว่างเพื่อลบอีเมล)">
-            <div class="form-text small" id="emailHelperText">กรอกอีเมลใหม่ที่ต้องการบันทึก (ระบบจะตั้งสถานะยืนยันอีเมลให้อัตโนมัติ)</div>
+            <label for="new_email" class="form-label fw-bold small">อีเมลใหม่ (Email):</label>
+            <input type="email" name="new_email" id="new_email" class="form-control" placeholder="กรอกอีเมลใหม่ (เว้นว่างเพื่อลบอีเมล)">
+            <div class="form-text small text-warning-emphasis fw-semibold mt-1" id="emailHelperText">
+              ⚠️ เพื่อความปลอดภัย ระบบจะส่งรหัส OTP 6 หลักไปยังอีเมลใหม่ และผู้ใช้งานจะต้องยืนยัน OTP อีกครั้งก่อนเข้าใช้งาน
+            </div>
           </div>
 
           <div id="adminEmailAuthSection" class="border-top pt-3 mt-3 d-none">
@@ -728,7 +848,7 @@ function makePageUrl($p, $search, $role_filter, $sort, $order) {
         </div>
         <div class="modal-footer bg-light">
           <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">ยกเลิก</button>
-          <button type="submit" class="btn btn-info text-dark btn-sm fw-bold">บันทึกอีเมล</button>
+          <button type="submit" class="btn btn-info text-dark btn-sm fw-bold">บันทึกและส่งรหัสยืนยัน OTP</button>
         </div>
       </form>
     </div>
@@ -754,10 +874,14 @@ function makePageUrl($p, $search, $role_filter, $sort, $order) {
           
           <div id="passwordModalAlert" class="alert alert-danger py-2 small d-none"></div>
 
-          <div class="mb-3">
+          <div id="legacyBcryptNotice" class="alert alert-warning py-2 small d-none">
+            ⚠️ บัญชีนี้ใช้รหัสผ่านแบบ <strong>Bcrypt เก่า</strong> (ไม่สามารถเปิดดูได้) ระบบปลดล็อกให้คุณตั้งรหัสผ่านใหม่ได้ทันทีเพื่อแปลงเป็นรูปแบบที่กดดูรหัสผ่านได้
+          </div>
+
+          <div id="oldPassSectionWrapper" class="mb-3">
             <label for="old_password" class="form-label fw-bold small">1. รหัสผ่านเดิม (จำเป็นต้องยืนยันก่อน):</label>
             <div class="input-group">
-              <input type="password" name="old_password" id="old_password" class="form-control" placeholder="กรอกรหัสผ่านเดิมของบัญชีนี้..." required>
+              <input type="password" name="old_password" id="old_password" class="form-control" placeholder="กรอกรหัสผ่านเดิมของบัญชีนี้...">
               <button type="button" class="btn btn-outline-primary fw-semibold" id="btnVerifyOldPass">ตรวจสอบ</button>
             </div>
             <div id="oldPassStatusText" class="form-text small text-muted">กรอกรหัสผ่านเดิมแล้วกด "ตรวจสอบ" เพื่อปลดล็อกช่องรหัสผ่านใหม่</div>
@@ -765,12 +889,12 @@ function makePageUrl($p, $search, $role_filter, $sort, $order) {
 
           <div id="newPassFieldsWrapper" class="border-top pt-3 mt-3 opacity-50">
             <div class="mb-3">
-              <label for="new_password" class="form-label fw-bold small">2. รหัสผ่านใหม่ (อย่างน้อย 5 ตัวอักษร):</label>
+              <label for="new_password" class="form-label fw-bold small" id="newPassLabel">2. รหัสผ่านใหม่ (อย่างน้อย 5 ตัวอักษร):</label>
               <input type="password" name="new_password" id="new_password" class="form-control" placeholder="ยืนยันรหัสผ่านเดิมด้านบนก่อน..." required minlength="5" disabled>
             </div>
 
             <div class="mb-2">
-              <label for="confirm_password" class="form-label fw-bold small">3. ยืนยันรหัสผ่านใหม่อีกครั้ง:</label>
+              <label for="confirm_password" class="form-label fw-bold small" id="confirmPassLabel">3. ยืนยันรหัสผ่านใหม่อีกครั้ง:</label>
               <input type="password" name="confirm_password" id="confirm_password" class="form-control" placeholder="กรอกรหัสผ่านใหม่อีกครั้งให้ตรงกัน..." required minlength="5" disabled>
             </div>
 
@@ -893,7 +1017,14 @@ document.addEventListener('DOMContentLoaded', function () {
   const statusMsg = <?= json_encode($msg) ?>;
   const errMsg    = <?= json_encode($err) ?>;
 
-  if (statusMsg === 'pass_updated' || statusMsg === 'email_updated' || statusMsg === 'deleted' || errMsg !== '') {
+  if (
+    statusMsg === 'pass_updated' ||
+    statusMsg === 'email_pending_otp' ||
+    statusMsg === 'otp_resent' ||
+    statusMsg === 'email_removed' ||
+    statusMsg === 'deleted' ||
+    errMsg !== ''
+  ) {
     const popupEl    = document.getElementById('resultStatusModal');
     const iconEl     = document.getElementById('resultStatusIcon');
     const titleEl    = document.getElementById('resultStatusTitle');
@@ -912,12 +1043,24 @@ document.addEventListener('DOMContentLoaded', function () {
       titleEl.textContent = 'เปลี่ยนรหัสผ่านแล้ว';
       msgEl.textContent = 'อัปเดตรหัสผ่านใหม่และเข้ารหัสความปลอดภัยเรียบร้อยแล้ว';
       confirmBtn.className = 'btn btn-success w-100 fw-bold';
-    } else if (statusMsg === 'email_updated') {
+    } else if (statusMsg === 'email_pending_otp') {
+      iconEl.className = 'status-popup-icon bg-warning bg-opacity-10 text-warning mb-3';
+      iconEl.textContent = '📩';
+      titleEl.textContent = 'ส่งรหัส OTP ยืนยันอีเมลแล้ว';
+      msgEl.textContent = 'บันทึกอีเมลใหม่เรียบร้อยแล้ว ระบบได้ส่งรหัส OTP 6 หลักไปยังอีเมลดังกล่าวเพื่อให้ยืนยันตัวตนก่อนใช้งาน';
+      confirmBtn.className = 'btn btn-warning text-dark w-100 fw-bold';
+    } else if (statusMsg === 'otp_resent') {
       iconEl.className = 'status-popup-icon bg-info bg-opacity-10 text-info mb-3';
-      iconEl.textContent = '📧';
-      titleEl.textContent = 'เปลี่ยนอีเมลแล้ว';
-      msgEl.textContent = 'อัปเดตข้อมูลอีเมลของผู้ใช้งานเรียบร้อยแล้ว';
+      iconEl.textContent = '📨';
+      titleEl.textContent = 'ส่งรหัส OTP ซ้ำแล้ว';
+      msgEl.textContent = 'ส่งรหัสยืนยัน OTP 6 หลักใหม่ไปยังอีเมลของผู้ใช้งานเรียบร้อยแล้ว';
       confirmBtn.className = 'btn btn-info text-dark w-100 fw-bold';
+    } else if (statusMsg === 'email_removed') {
+      iconEl.className = 'status-popup-icon bg-success bg-opacity-10 text-success mb-3';
+      iconEl.textContent = '📧';
+      titleEl.textContent = 'ลบอีเมลแล้ว';
+      msgEl.textContent = 'ลบข้อมูลอีเมลออกจากบัญชีผู้ใช้งานเรียบร้อยแล้ว';
+      confirmBtn.className = 'btn btn-success w-100 fw-bold';
     } else if (statusMsg === 'deleted') {
       iconEl.className = 'status-popup-icon bg-success bg-opacity-10 text-success mb-3';
       iconEl.textContent = '🗑️';
@@ -929,7 +1072,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const resultModal = new bootstrap.Modal(popupEl);
     resultModal.show();
 
-    // ลบพารามิเตอร์ msg ออกจาก URL เพื่อไม่ให้ popup เด้งซ้ำเมื่อกดรีเฟรชหน้า
     if (window.history && window.history.replaceState) {
       const url = new URL(window.location.href);
       url.searchParams.delete('msg');
@@ -938,7 +1080,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 });
 
-// 1A. จัดการ Modal แก้ไขอีเมล
+// 1A. จัดการ Modal แก้ไขอีเมล (ไม่แสดงอีเมลเดิมในช่องกรอก และบังคับส่ง OTP ยืนยันอีเมลใหม่ทุกครั้ง)
 const editEmailModal = document.getElementById('editEmailModal');
 if (editEmailModal) {
   editEmailModal.addEventListener('show.bs.modal', function (event) {
@@ -946,35 +1088,29 @@ if (editEmailModal) {
     const userId   = button.getAttribute('data-userid');
     const username = button.getAttribute('data-username');
     const role     = button.getAttribute('data-role');
-    const email    = button.getAttribute('data-email') || '';
 
     document.getElementById('modalEmailUserId').value = userId;
     document.getElementById('modalEmailUsername').textContent = username;
     document.getElementById('modalEmailRoleBadge').textContent = role;
 
     const emailInput  = document.getElementById('new_email');
-    const emailHelper = document.getElementById('emailHelperText');
     const authSec     = document.getElementById('adminEmailAuthSection');
     const authInput   = document.getElementById('adminEmailAuthPassInput');
-    authInput.value   = '';
+
+    emailInput.value = '';
+    authInput.value  = '';
 
     if (role === 'admin') {
-      emailInput.value = '';
-      emailInput.placeholder = 'กรอกอีเมลใหม่ที่ต้องการเปลี่ยน (เว้นว่างเพื่อลบอีเมล)';
-      emailHelper.textContent = 'อีเมลเดิมของ Admin ถูกซ่อนไว้เพื่อความปลอดภัย กรอกอีเมลใหม่เพื่อบันทึกทับ';
       authSec.classList.remove('d-none');
       authInput.required = true;
     } else {
-      emailInput.value = email;
-      emailInput.placeholder = 'example@email.com (เว้นว่างเพื่อลบอีเมล)';
-      emailHelper.textContent = 'กรอกอีเมลใหม่ที่ต้องการบันทึก (ระบบจะตั้งสถานะยืนยันอีเมลให้อัตโนมัติ)';
       authSec.classList.add('d-none');
       authInput.required = false;
     }
   });
 }
 
-// 1B. จัดการ Modal เปลี่ยนรหัสผ่าน (ยืนยันรหัสผ่านเดิมก่อนจึงจะปลดล็อกช่องรหัสใหม่)
+// 1B. จัดการ Modal เปลี่ยนรหัสผ่าน
 let isOldPassVerified = false;
 let currentPassTargetRole = 'customer';
 
@@ -1010,18 +1146,22 @@ if (editPasswordModal) {
     const userId   = button.getAttribute('data-userid');
     const username = button.getAttribute('data-username');
     const role     = button.getAttribute('data-role') || 'customer';
+    const isLegacy = button.getAttribute('data-legacy') === '1';
 
-    isOldPassVerified = false;
     currentPassTargetRole = role;
 
     document.getElementById('modalPassUserId').value = userId;
     document.getElementById('modalPassUsername').textContent = username;
     document.getElementById('modalPassRoleBadge').textContent = role;
 
-    const oldPassInput  = document.getElementById('old_password');
-    const oldPassStatus = document.getElementById('oldPassStatusText');
-    const verifyBtn     = document.getElementById('btnVerifyOldPass');
-    const alertBox      = document.getElementById('passwordModalAlert');
+    const oldPassWrapper = document.getElementById('oldPassSectionWrapper');
+    const legacyNotice   = document.getElementById('legacyBcryptNotice');
+    const oldPassInput   = document.getElementById('old_password');
+    const oldPassStatus  = document.getElementById('oldPassStatusText');
+    const verifyBtn      = document.getElementById('btnVerifyOldPass');
+    const alertBox       = document.getElementById('passwordModalAlert');
+    const newPassLabel   = document.getElementById('newPassLabel');
+    const confPassLabel  = document.getElementById('confirmPassLabel');
 
     oldPassInput.value = '';
     oldPassInput.readOnly = false;
@@ -1047,7 +1187,23 @@ if (editPasswordModal) {
       authInput.required = false;
     }
 
-    setNewPasswordFieldsLocked(true);
+    if (isLegacy) {
+      isOldPassVerified = true;
+      oldPassWrapper.classList.add('d-none');
+      oldPassInput.required = false;
+      legacyNotice.classList.remove('d-none');
+      newPassLabel.textContent  = '1. รหัสผ่านใหม่ (อย่างน้อย 5 ตัวอักษร):';
+      confPassLabel.textContent = '2. ยืนยันรหัสผ่านใหม่อีกครั้ง:';
+      setNewPasswordFieldsLocked(false);
+    } else {
+      isOldPassVerified = false;
+      oldPassWrapper.classList.remove('d-none');
+      oldPassInput.required = true;
+      legacyNotice.classList.add('d-none');
+      newPassLabel.textContent  = '2. รหัสผ่านใหม่ (อย่างน้อย 5 ตัวอักษร):';
+      confPassLabel.textContent = '3. ยืนยันรหัสผ่านใหม่อีกครั้ง:';
+      setNewPasswordFieldsLocked(true);
+    }
   });
 }
 

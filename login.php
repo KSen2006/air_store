@@ -2,6 +2,37 @@
 session_start();
 include 'includes/db.php';
 
+// สำรองฟังก์ชันตรวจสอบรหัสผ่าน (รองรับทั้ง AES-256 ENC:, Bcrypt และ Plain text)
+if (!defined('AIRSTORE_CIPHER_KEY')) {
+    define('AIRSTORE_CIPHER_KEY', 'AirStore_Secret_Key_2026_Kornpol');
+}
+if (!function_exists('decryptUserPassword')) {
+    function decryptUserPassword($stored_password) {
+        if (strpos((string)$stored_password, 'ENC:') === 0) {
+            $raw = base64_decode(substr($stored_password, 4));
+            if ($raw === false || strlen($raw) <= 16) return null;
+            $iv  = substr($raw, 0, 16);
+            $enc = substr($raw, 16);
+            $key = hash('sha256', AIRSTORE_CIPHER_KEY, true);
+            $dec = openssl_decrypt($enc, 'AES-256-CBC', $key, OPENSSL_RAW_DATA, $iv);
+            return ($dec !== false) ? $dec : null;
+        }
+        return null;
+    }
+}
+if (!function_exists('verifyUserPassword')) {
+    function verifyUserPassword($input_password, $stored_password) {
+        if (strpos((string)$stored_password, 'ENC:') === 0) {
+            $dec = decryptUserPassword($stored_password);
+            return ($dec !== null && hash_equals($dec, (string)$input_password));
+        }
+        if (preg_match('/^\$2[ayb]\$\d{2}\$/', (string)$stored_password)) {
+            return password_verify($input_password, $stored_password);
+        }
+        return ((string)$input_password === (string)$stored_password);
+    }
+}
+
 // หากเข้าสู่ระบบอยู่แล้ว ให้เปลี่ยนเส้นทางทันที
 if (isset($_SESSION['user_id'])) {
     if (isset($_SESSION['role']) && $_SESSION['role'] === 'admin') {
@@ -38,16 +69,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if ($result->num_rows === 1) {
             $user = $result->fetch_assoc();
 
-            // รองรับทั้งรหัสผ่านที่เข้ารหัสแบบ password_hash และข้อความธรรมดา (Plain text)
-            $is_password_valid = false;
-
-            if (password_verify($password, $user['password'])) {
-                $is_password_valid = true;
-            } elseif ($password === $user['password']) {
-                $is_password_valid = true;
-            }
-
-            if ($is_password_valid) {
+            // ตรวจสอบรหัสผ่านรองรับทั้ง ENC: (AES-256), password_hash และ Plain text
+            if (verifyUserPassword($password, $user['password'])) {
                 // ตรวจสอบว่ายืนยันอีเมลหรือยัง (หากยังไม่ยืนยัน ให้ส่งไปหน้ากรอกรหัส OTP ก่อน)
                 if (isset($user['is_verified']) && (int)$user['is_verified'] === 0 && !empty($user['email'])) {
                     $_SESSION['pending_verify_email'] = $user['email'];

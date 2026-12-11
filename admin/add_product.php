@@ -62,6 +62,28 @@ if (isset($_GET['ajax_search_img'])) {
     exit();
 }
 
+// ดึงรายชื่อแบรนด์ที่มีอยู่จริงในระบบเท่านั้น (ลบ/แก้ที่สินค้าแล้วรายการอัปเดตอัตโนมัติ)
+$all_brands = [];
+$res_b = @$conn->query("SELECT DISTINCT brand FROM products WHERE brand IS NOT NULL AND brand != '' ORDER BY brand ASC");
+if ($res_b) {
+    while ($r = $res_b->fetch_assoc()) {
+        $all_brands[] = trim($r['brand']);
+    }
+}
+$all_brands = array_values(array_unique($all_brands));
+sort($all_brands, SORT_NATURAL | SORT_FLAG_CASE);
+
+// ดึงขนาด BTU ที่มีอยู่จริงในระบบเท่านั้น (ลบ/แก้ที่สินค้าแล้วรายการอัปเดตอัตโนมัติ)
+$all_btus = [];
+$res_btu = @$conn->query("SELECT DISTINCT btu FROM products WHERE btu IS NOT NULL AND btu > 0 ORDER BY btu ASC");
+if ($res_btu) {
+    while ($r = $res_btu->fetch_assoc()) {
+        $all_btus[] = (int)$r['btu'];
+    }
+}
+$all_btus = array_values(array_unique($all_btus));
+sort($all_btus, SORT_NUMERIC);
+
 // สแกนหารูปภาพแอร์ที่มีอยู่แล้วในระบบ
 $local_images = [];
 foreach (['uploads', 'images'] as $folder) {
@@ -89,9 +111,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $image = '';
 
     if (empty($name)) $errors[] = "กรุณากรอกชื่อสินค้า";
-    if (empty($brand)) $errors[] = "กรุณากรอกแบรนด์สินค้า";
+    if (empty($brand)) $errors[] = "กรุณาเลือกหรือกรอกแบรนด์สินค้า";
     if ($price <= 0) $errors[] = "กรุณาระบุราคาขายที่มากกว่า 0";
-    if ($btu <= 0) $errors[] = "กรุณาระบุขนาด BTU ให้ถูกต้อง";
+    if ($btu <= 0) $errors[] = "กรุณาเลือกหรือระบุขนาด BTU ให้ถูกต้อง";
 
     $target_dir = "../uploads/";
     if (!is_dir($target_dir)) {
@@ -191,6 +213,82 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       flex: 1;
     }
 
+    /* ==================== Searchable Dropdown (ComboBox) ==================== */
+    .combo-box-wrapper {
+      position: relative;
+    }
+    .combo-input {
+      padding-right: 2.4rem;
+    }
+    .combo-arrow {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #64748b;
+      pointer-events: none;
+      font-size: 0.85rem;
+    }
+    .combo-dropdown {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      z-index: 1050;
+      max-height: 230px;
+      overflow-y: auto;
+      background-color: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+      padding: 4px;
+    }
+    .combo-item {
+      padding: 8px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95rem;
+      transition: background-color 0.12s ease;
+    }
+    .combo-item:hover,
+    .combo-item.active {
+      background-color: #eff6ff;
+      color: #1d4ed8;
+    }
+    .combo-item-new {
+      padding: 9px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      background-color: #f0fdf4;
+      color: #15803d;
+      font-weight: 600;
+      border: 1px dashed #86efac;
+      margin-top: 2px;
+    }
+    .combo-item-new:hover {
+      background-color: #dcfce7;
+    }
+
+    /* Dark Mode สำหรับ Searchable Dropdown */
+    [data-theme="dark"] .combo-dropdown {
+      background-color: #1e293b;
+      border-color: #475569;
+      color: #f1f5f9;
+    }
+    [data-theme="dark"] .combo-item:hover,
+    [data-theme="dark"] .combo-item.active {
+      background-color: #334155;
+      color: #60a5fa;
+    }
+    [data-theme="dark"] .combo-item-new {
+      background-color: rgba(20, 83, 45, 0.4);
+      color: #4ade80;
+      border-color: #166534;
+    }
+
     /* ตารางแกลเลอรีรูปภาพขนาดใหญ่ขึ้น มองเห็นรายละเอียดชัดเจน */
     .img-gallery-grid {
       display: grid;
@@ -254,7 +352,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       transform: scale(1.02);
     }
 
-    /* รองรับ Dark Mode */
     [data-theme="dark"] .img-gallery-grid,
     [data-theme="dark"] .preview-stage {
       background-color: rgba(15, 23, 42, 0.75);
@@ -305,13 +402,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           </div>
 
           <div class="row g-3 mb-3">
+            <!-- แบรนด์สินค้า (Searchable ComboBox: พิมพ์ค้นหาได้ + เลือกได้ + เพิ่มใหม่ได้ทันที) -->
             <div class="col-md-6">
               <label class="form-label fw-bold">แบรนด์สินค้า <span class="text-danger">*</span></label>
-              <input type="text" name="brand" id="inputBrand" class="form-control" placeholder="เช่น Daikin, Mitsubishi, Carrier, LG" value="<?= htmlspecialchars($_POST['brand'] ?? '') ?>" required>
+              <div class="combo-box-wrapper" id="brandComboWrap">
+                <input type="text" 
+                       name="brand" 
+                       id="inputBrand" 
+                       class="form-control combo-input" 
+                       placeholder="พิมพ์ค้นหาแบรนด์ หรือกรอกชื่อแบรนด์ใหม่..." 
+                       value="<?= htmlspecialchars($_POST['brand'] ?? '') ?>" 
+                       autocomplete="off" 
+                       required>
+                <i class="bi bi-chevron-down combo-arrow"></i>
+                <div class="combo-dropdown d-none" id="brandDropdownList"></div>
+              </div>
             </div>
+
+            <!-- ขนาดทำความเย็น BTU (Searchable ComboBox: พิมพ์ค้นหาตัวเลขได้ + เลือกได้ + เพิ่มใหม่ได้ทันที) -->
             <div class="col-md-6">
               <label class="form-label fw-bold">ขนาดทำความเย็น (BTU) <span class="text-danger">*</span></label>
-              <input type="number" name="btu" id="inputBtu" class="form-control" placeholder="เช่น 9000, 12000, 18000" value="<?= htmlspecialchars($_POST['btu'] ?? '') ?>" required>
+              <div class="combo-box-wrapper" id="btuComboWrap">
+                <input type="number" 
+                       name="btu" 
+                       id="inputBtu" 
+                       class="form-control combo-input" 
+                       placeholder="พิมพ์ค้นหาตัวเลข BTU หรือระบุขนาดใหม่..." 
+                       min="1000" 
+                       step="1"
+                       value="<?= htmlspecialchars($_POST['btu'] ?? '') ?>" 
+                       autocomplete="off" 
+                       required>
+                <i class="bi bi-chevron-down combo-arrow"></i>
+                <div class="combo-dropdown d-none" id="btuDropdownList"></div>
+              </div>
             </div>
           </div>
 
@@ -481,6 +605,101 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+// ==================== Searchable ComboBox สำหรับแบรนด์และ BTU ====================
+const existingBrands = <?= json_encode($all_brands, JSON_UNESCAPED_UNICODE) ?>;
+const existingBtus   = <?= json_encode($all_btus) ?>;
+
+function initSearchableCombo({ inputId, listId, wrapId, items, formatLabel, newLabelPrefix }) {
+  const inputEl = document.getElementById(inputId);
+  const listEl  = document.getElementById(listId);
+  const wrapEl  = document.getElementById(wrapId);
+
+  function renderOptions(filterText = '') {
+    const kw = filterText.trim().toLowerCase();
+    listEl.innerHTML = '';
+
+    const matched = items.filter(item => String(item).toLowerCase().includes(kw));
+
+    // แสดงรายการที่ตรงกับคำค้นหา
+    matched.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'combo-item';
+      const label = formatLabel ? formatLabel(item) : item;
+      const isExact = String(item).toLowerCase() === kw;
+
+      div.innerHTML = `
+        <span>${label}</span>
+        <span class="badge ${isExact ? 'bg-success' : 'bg-light text-secondary border'} rounded-pill" style="font-size: 0.72rem;">
+          ${isExact ? '✓ มีในระบบแล้ว' : 'มีอยู่แล้ว'}
+        </span>
+      `;
+      div.addEventListener('mousedown', (e) => {
+        e.preventDefault(); // ป้องกัน input เสีย focus ก่อนคลิกติด
+        inputEl.value = item;
+        listEl.classList.add('d-none');
+      });
+      listEl.appendChild(div);
+    });
+
+    // ตรวจสอบว่าคำที่พิมพ์ตรงกับรายการที่มีอยู่แล้วเป๊ะๆ หรือไม่
+    const hasExactMatch = items.some(item => String(item).toLowerCase() === kw);
+
+    // ถ้าพิมพ์ค่าใหม่ที่ยังไม่มีในรายการ ให้แสดงปุ่ม "+ เพิ่มใหม่" ทันที
+    if (kw !== '' && !hasExactMatch) {
+      const newDiv = document.createElement('div');
+      newDiv.className = 'combo-item-new';
+      const displayVal = formatLabel ? formatLabel(filterText.trim()) : filterText.trim();
+      newDiv.innerHTML = `<i class="bi bi-plus-circle-fill me-1"></i> ${newLabelPrefix} "${displayVal}"`;
+      newDiv.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        inputEl.value = filterText.trim();
+        listEl.classList.add('d-none');
+      });
+      listEl.appendChild(newDiv);
+    }
+
+    // ซ่อนกล่อง Dropdown หากยังไม่มีรายการในระบบเลยและยังไม่ได้พิมพ์อะไร
+    if (listEl.children.length === 0) {
+      listEl.classList.add('d-none');
+    } else {
+      listEl.classList.remove('d-none');
+    }
+  }
+
+  // เปิดรายการเมื่อคลิกหรือโฟกัสที่ช่อง
+  inputEl.addEventListener('focus', () => renderOptions(inputEl.value));
+  inputEl.addEventListener('click', () => renderOptions(inputEl.value));
+
+  // กรองรายการแบบเรียลไทม์ขณะพิมพ์
+  inputEl.addEventListener('input', () => renderOptions(inputEl.value));
+
+  // ปิดรายการเมื่อคลิกพื้นที่อื่นนอกช่อง
+  document.addEventListener('click', (e) => {
+    if (!wrapEl.contains(e.target)) {
+      listEl.classList.add('d-none');
+    }
+  });
+}
+
+// เปิดใช้งาน Searchable Dropdown ทั้ง 2 ช่อง
+initSearchableCombo({
+  inputId: 'inputBrand',
+  listId: 'brandDropdownList',
+  wrapId: 'brandComboWrap',
+  items: existingBrands,
+  formatLabel: (val) => val,
+  newLabelPrefix: 'เพิ่มแบรนด์ใหม่:'
+});
+
+initSearchableCombo({
+  inputId: 'inputBtu',
+  listId: 'btuDropdownList',
+  wrapId: 'btuComboWrap',
+  items: existingBtus,
+  formatLabel: (val) => Number(val).toLocaleString() + ' BTU',
+  newLabelPrefix: 'เพิ่มขนาด BTU ใหม่:'
+});
+
 // ขยายดูรูปใหญ่เต็มจอ
 function openZoomModal() {
   const currentSrc = document.getElementById('finalImagePreview').src;
@@ -616,9 +835,9 @@ function previewExternalUrl() {
 
 // 3. ปุ่มคลิกสร้างรูปแอร์อัตโนมัติด้วย HTML5 Canvas
 function generateSafeProductImage() {
-  const nameVal = document.getElementById('inputName').value.trim() || 'Air Conditioner';
+  const nameVal  = document.getElementById('inputName').value.trim() || 'Air Conditioner';
   const brandVal = document.getElementById('inputBrand').value.trim() || 'AirStore';
-  const btuVal = document.getElementById('inputBtu').value.trim() || '12000';
+  const btuVal   = document.getElementById('inputBtu').value.trim() || '12000';
 
   const canvas = document.getElementById('hiddenGeneratorCanvas');
   const ctx = canvas.getContext('2d');
