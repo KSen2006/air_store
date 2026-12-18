@@ -20,6 +20,14 @@ if ($res_store && $res_store->num_rows > 0) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <style>
+    :root {
+      --cool-primary: #0284c7;
+      --cool-accent: #06b6d4;
+      --cool-surface: #ffffff;
+      --cool-hud: #f8fafc;
+      --cool-border: #e2e8f0;
+    }
+
     body {
       display: flex;
       flex-direction: column;
@@ -31,48 +39,57 @@ if ($res_store && $res_store->num_rows > 0) {
 
     /* แบนเนอร์หัวข้อโซนเกม */
     .game-hero-header {
-      background: linear-gradient(135deg, #091526 0%, #1e3a8a 55%, #0284c7 100%);
-      border-radius: 20px;
+      background: linear-gradient(125deg, #071324 0%, #0f294a 45%, #0369a1 82%, #0891b2 100%);
+      border-radius: 22px;
       color: #ffffff;
       position: relative;
       overflow: hidden;
-      box-shadow: 0 12px 28px rgba(13, 110, 253, 0.16);
+      border: 1px solid rgba(125, 211, 252, 0.25);
+      box-shadow: 0 14px 32px rgba(2, 132, 199, 0.18);
     }
     .game-hero-header::after {
       content: "❄️";
       position: absolute;
-      right: 24px;
-      top: -12px;
-      font-size: 6.5rem;
-      opacity: 0.12;
+      right: 18px;
+      bottom: -24px;
+      font-size: 7.5rem;
+      opacity: 0.11;
       pointer-events: none;
+    }
+
+    .main-game-shell {
+      border-radius: 22px;
+      border: 1px solid var(--cool-border);
+      background: var(--cool-surface);
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.05);
     }
 
     /* แถบปุ่มเลือก 8 เกม */
     .game-selector-btn {
       font-weight: 600;
-      border-radius: 14px !important;
-      padding: 0.75rem 0.65rem;
-      transition: all 0.25s ease;
-      border: 1px solid rgba(203, 213, 225, 0.8);
-      background: rgba(255, 255, 255, 0.85);
+      border-radius: 15px !important;
+      padding: 0.78rem 0.65rem;
+      transition: all 0.22s ease;
+      border: 1.5px solid #e2e8f0;
+      background: #f8fafc;
       color: #334155;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 4px;
-      font-size: 0.9rem;
+      gap: 5px;
+      font-size: 0.88rem;
     }
     .game-selector-btn:hover {
       transform: translateY(-2px);
       border-color: #38bdf8;
-      color: #0284c7;
+      background: #f0f9ff;
+      color: #0369a1;
     }
     .game-selector-btn.active {
-      background: linear-gradient(135deg, #0d6efd 0%, #0284c7 100%) !important;
+      background: linear-gradient(135deg, #0284c7 0%, #0891b2 100%) !important;
       color: #ffffff !important;
       border-color: transparent !important;
-      box-shadow: 0 8px 18px rgba(13, 110, 253, 0.28);
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.3);
     }
     .game-selector-btn .game-icon {
       font-size: 1.45rem;
@@ -81,9 +98,9 @@ if ($res_store && $res_store->num_rows > 0) {
 
     /* กล่องแถบสถานะคะแนนและเวลา */
     .hud-box {
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 14px;
+      background: var(--cool-hud);
+      border: 1px solid var(--cool-border);
+      border-radius: 16px;
     }
 
     /* เอฟเฟกต์ตัวเลขคะแนนลอยเวลาคลิกโดน */
@@ -93,11 +110,11 @@ if ($res_store && $res_store->num_rows > 0) {
       font-size: 1.05rem;
       pointer-events: none;
       animation: floatScoreUp 0.65s ease-out forwards;
-      z-index: 20;
-      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+      z-index: 25;
+      text-shadow: 0 2px 6px rgba(255, 255, 255, 0.9);
     }
     @keyframes floatScoreUp {
-      0% { opacity: 1; transform: translateY(0) scale(0.9); }
+      0% { opacity: 1; transform: translateY(0) scale(0.92); }
       100% { opacity: 0; transform: translateY(-38px) scale(1.15); }
     }
 
@@ -107,7 +124,7 @@ if ($res_store && $res_store->num_rows > 0) {
       height: 400px;
       background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 65%, #7dd3fc 100%);
       position: relative;
-      border-radius: 16px;
+      border-radius: 18px;
       overflow: hidden;
       border: 2px solid #7dd3fc;
       cursor: crosshair;
@@ -128,12 +145,13 @@ if ($res_store && $res_store->num_rows > 0) {
     /* ---- เกมที่ 2: จับคู่ความเย็น ---- */
     #memoryBoard {
       display: grid;
+      grid-template-columns: repeat(4, minmax(64px, 84px));
       gap: 12px;
       justify-content: center;
       margin: 0 auto;
     }
     .memory-card {
-      width: 82px;
+      width: 100%;
       height: 92px;
       background: #ffffff;
       border: 2px solid #bae6fd;
@@ -144,7 +162,7 @@ if ($res_store && $res_store->num_rows > 0) {
       font-size: 2.2rem;
       cursor: pointer;
       user-select: none;
-      transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+      transition: transform 0.22s ease, background 0.22s ease, box-shadow 0.22s ease;
       box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
     }
     .memory-card:hover:not(.matched) {
@@ -158,7 +176,7 @@ if ($res_store && $res_store->num_rows > 0) {
     }
     .memory-card.hidden-card::after {
       content: "❄️";
-      color: rgba(255, 255, 255, 0.9);
+      color: rgba(255, 255, 255, 0.92);
       font-size: 1.65rem;
     }
     .memory-card.matched {
@@ -172,7 +190,6 @@ if ($res_store && $res_store->num_rows > 0) {
     }
     @media (max-width: 450px) {
       .memory-card {
-        width: 66px;
         height: 76px;
         font-size: 1.8rem;
       }
@@ -216,7 +233,7 @@ if ($res_store && $res_store->num_rows > 0) {
       100% { transform: translateY(0) scale(1); opacity: 1; }
     }
 
-    /* ---- เกมที่ 4: จูนแอร์ 25°C (Cool Thermostat) ---- */
+    /* ---- เกมที่ 4: จูนแอร์ 25°C (Cool Thermostat - อัปเกรดลูกเล่น) ---- */
     .thermo-display {
       font-size: 3.6rem;
       font-weight: 800;
@@ -225,8 +242,8 @@ if ($res_store && $res_store->num_rows > 0) {
     }
     .thermo-track {
       position: relative;
-      height: 48px;
-      border-radius: 24px;
+      height: 52px;
+      border-radius: 26px;
       background: linear-gradient(90deg, #0ea5e9 0%, #10b981 42%, #10b981 58%, #f59e0b 76%, #ef4444 100%);
       box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.25);
       overflow: hidden;
@@ -238,31 +255,54 @@ if ($res_store && $res_store->num_rows > 0) {
       bottom: 0;
       left: 44%;
       width: 12%;
-      background: rgba(255, 255, 255, 0.32);
+      background: rgba(255, 255, 255, 0.34);
       border-left: 2px dashed #ffffff;
       border-right: 2px dashed #ffffff;
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 0.78rem;
-      font-weight: 700;
+      font-weight: 800;
       color: #ffffff;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+      transition: left 0.25s ease, width 0.25s ease;
     }
     .thermo-cursor {
       position: absolute;
       top: -2px;
       bottom: -2px;
-      width: 12px;
+      width: 13px;
       background-color: #0f172a;
       border: 2px solid #ffffff;
-      border-radius: 6px;
+      border-radius: 7px;
       left: 50%;
       transform: translateX(-50%);
-      box-shadow: 0 0 10px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 0 12px rgba(0, 0, 0, 0.65);
+    }
+    .thermo-round-pills {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .thermo-pill {
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #475569;
+    }
+    .thermo-pill.done {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+    .thermo-pill.perfect {
+      background: #dcfce7;
+      color: #15803d;
     }
 
-    /* ---- เกมที่ 5: เรียงท่อแอร์ (Pipe Connect Real Path) ---- */
+    /* ---- เกมที่ 5: เรียงท่อแอร์ (Pipe Connect - อัปเกรดเส้นทางซับซ้อน + บล็อกความร้อน + ไหลจริง) ---- */
     .pipe-wrapper {
       display: flex;
       align-items: center;
@@ -273,7 +313,7 @@ if ($res_store && $res_store->num_rows > 0) {
       padding: 8px 4px;
     }
     .pipe-endpoint {
-      min-width: 82px;
+      min-width: 86px;
       padding: 12px 8px;
       border-radius: 14px;
       font-weight: 700;
@@ -300,7 +340,7 @@ if ($res_store && $res_store->num_rows > 0) {
       border-color: #6ee7b7;
       color: #ffffff;
       transform: scale(1.06);
-      box-shadow: 0 0 20px rgba(16, 185, 129, 0.65);
+      box-shadow: 0 0 22px rgba(16, 185, 129, 0.7);
     }
     #pipeBoard {
       display: grid;
@@ -320,8 +360,14 @@ if ($res_store && $res_store->num_rows > 0) {
       transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
       box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
     }
-    .pipe-tile:hover {
+    .pipe-tile:hover:not(.blocked) {
       border-color: #38bdf8;
+    }
+    .pipe-tile.blocked {
+      background: #fef2f2;
+      border-color: #fca5a5;
+      cursor: not-allowed;
+      font-size: 1.55rem;
     }
     .pipe-tile svg {
       width: 54px;
@@ -342,6 +388,8 @@ if ($res_store && $res_store->num_rows > 0) {
     }
     .pipe-tile.powered .pipe-stroke {
       stroke: #0284c7;
+      stroke-dasharray: 24 8;
+      animation: flowDash 0.65s linear infinite;
     }
     .pipe-tile.solved {
       background: #ecfdf5 !important;
@@ -349,9 +397,16 @@ if ($res_store && $res_store->num_rows > 0) {
     }
     .pipe-tile.solved .pipe-stroke {
       stroke: #10b981 !important;
+      stroke-dasharray: none;
+      animation: none;
+    }
+    @keyframes flowDash {
+      from { stroke-dashoffset: 32; }
+      to { stroke-dashoffset: 0; }
     }
     @media (max-width: 576px) {
       .pipe-tile { width: 54px; height: 54px; }
+      .pipe-tile.blocked { font-size: 1.25rem; }
       .pipe-tile svg { width: 42px; height: 42px; }
       .pipe-endpoint { min-width: 64px; font-size: 0.7rem; padding: 8px 4px; }
     }
@@ -378,7 +433,7 @@ if ($res_store && $res_store->num_rows > 0) {
       gap: 4px;
       cursor: pointer;
       user-select: none;
-      opacity: 0.72;
+      opacity: 0.74;
       transition: transform 0.14s, opacity 0.14s, box-shadow 0.14s;
     }
     .simon-pad.lit, .simon-pad:active {
@@ -393,7 +448,7 @@ if ($res_store && $res_store->num_rows > 0) {
       height: 380px;
       background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 65%, #7dd3fc 100%);
       position: relative;
-      border-radius: 16px;
+      border-radius: 18px;
       overflow: hidden;
       border: 2px solid #7dd3fc;
       user-select: none;
@@ -405,7 +460,7 @@ if ($res_store && $res_store->num_rows > 0) {
       width: 104px;
       height: 38px;
       border-radius: 99px;
-      background: linear-gradient(135deg, #0d6efd 0%, #0284c7 100%);
+      background: linear-gradient(135deg, #0284c7 0%, #0891b2 100%);
       border: 2px solid #ffffff;
       color: #ffffff;
       font-weight: 700;
@@ -418,19 +473,28 @@ if ($res_store && $res_store->num_rows > 0) {
       pointer-events: none;
     }
 
-    /* ---- รองรับ Dark Mode สำหรับองค์ประกอบภายในโซนเกม ---- */
+    /* ---- รองรับ Dark Mode ---- */
+    [data-theme="dark"] .main-game-shell {
+      background: #1e293b;
+      border-color: #334155;
+      color: #f1f5f9;
+    }
     [data-theme="dark"] .game-selector-btn {
-      background: rgba(30, 41, 59, 0.9);
+      background: rgba(15, 23, 42, 0.75);
       border-color: #334155;
       color: #cbd5e1;
     }
     [data-theme="dark"] .game-selector-btn:hover {
       border-color: #38bdf8;
+      background: rgba(2, 132, 199, 0.16);
       color: #38bdf8;
     }
     [data-theme="dark"] .hud-box {
-      background: rgba(15, 23, 42, 0.7);
+      background: rgba(15, 23, 42, 0.75);
       border-color: #334155;
+    }
+    [data-theme="dark"] .floating-pop {
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
     }
     [data-theme="dark"] #dropGameArea,
     [data-theme="dark"] #catchGameArea {
@@ -438,7 +502,9 @@ if ($res_store && $res_store->num_rows > 0) {
       border-color: #0284c7;
     }
     [data-theme="dark"] #dropStartOverlay h4,
-    [data-theme="dark"] #catchStartOverlay h4 {
+    [data-theme="dark"] #catchStartOverlay h4,
+    [data-theme="dark"] #ecoStartBox h5,
+    [data-theme="dark"] #ecoPlayBox h4 {
       color: #f8fafc !important;
     }
     [data-theme="dark"] #dropEndOverlay,
@@ -455,6 +521,10 @@ if ($res_store && $res_store->num_rows > 0) {
     [data-theme="dark"] .thermo-track {
       border-color: #475569;
     }
+    [data-theme="dark"] .thermo-pill {
+      background: #334155;
+      color: #cbd5e1;
+    }
     [data-theme="dark"] .pipe-endpoint {
       background: #1e293b;
       border-color: #475569;
@@ -463,6 +533,10 @@ if ($res_store && $res_store->num_rows > 0) {
     [data-theme="dark"] .pipe-tile {
       background: #1e293b;
       border-color: #475569;
+    }
+    [data-theme="dark"] .pipe-tile.blocked {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: #f87171;
     }
     [data-theme="dark"] .pipe-tile .pipe-stroke {
       stroke: #64748b;
@@ -494,17 +568,22 @@ if ($res_store && $res_store->num_rows > 0) {
       <!-- ส่วนหัวแบนเนอร์โซนคลายร้อน -->
       <div class="game-hero-header p-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
-          <span class="badge bg-info text-dark fw-bold px-3 py-1 rounded-pill mb-2">❄️ SECRET COOL ZONE</span>
+          <span class="badge bg-info text-dark fw-bold px-3 py-1 rounded-pill mb-2">❄️ <?= htmlspecialchars($store_name) ?> COOL ARCADE</span>
           <h2 class="fw-bold mb-1">🎮 โซนคลายร้อน 8 Mini Games</h2>
-          <p class="small text-light opacity-75 mb-0">พักเบรกคลายร้อนกับ 8 เกมท้าทายความเย็น พร้อมปรับระดับความยากและบันทึกสถิติสูงสุด</p>
+          <p class="small text-light opacity-75 mb-0">พักเบรกคลายร้อนกับ 8 มินิเกมธีมความเย็นและประหยัดไฟ พร้อมสถิติแยกตามระดับความยาก</p>
         </div>
-        <a href="index.php" class="btn btn-outline-light btn-sm px-3 py-2 fw-semibold">⬅️ กลับหน้าหลักร้านค้า</a>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-light btn-sm px-3 py-2 fw-semibold" id="btnToggleSound">
+            🔊 เสียง: เปิด
+          </button>
+          <a href="index.php" class="btn btn-light btn-sm px-3 py-2 fw-bold text-dark">⬅️ กลับหน้าร้านค้า</a>
+        </div>
       </div>
 
       <!-- การ์ดหลักรวม 8 มินิเกม -->
-      <div class="card p-3 p-md-4">
+      <div class="main-game-shell p-3 p-md-4">
 
-        <!-- แถบปุ่มสลับ 8 เกม (2 แถว แถวละ 4 เกม) -->
+        <!-- แถบปุ่มสลับ 8 เกม -->
         <div class="row g-2 mb-4" id="gameTabs" role="tablist">
           <div class="col-6 col-md-3">
             <button class="game-selector-btn active w-100" onclick="switchGameTab('game1', this)" type="button">
@@ -620,7 +699,7 @@ if ($res_store && $res_store->num_rows > 0) {
               </div>
               <div class="col-6 col-md-3">
                 <span class="text-secondary small fw-bold d-block">เวลา / จำนวนครั้ง</span>
-                <span class="fs-5 fw-bold text-dark"><span id="matchSeconds">0</span> วิ (<span id="matchMoves">0</span> ครั้ง)</span>
+                <span class="fs-5 fw-bold"><span id="matchSeconds">0</span> วิ (<span id="matchMoves">0</span> ครั้ง)</span>
               </div>
               <div class="col-6 col-md-3">
                 <span class="text-secondary small fw-bold d-block">🏆 สถิติไวสุด (ระดับนี้)</span>
@@ -659,7 +738,7 @@ if ($res_store && $res_store->num_rows > 0) {
               </div>
               <div class="col-6 col-md-3">
                 <span class="text-secondary small fw-bold d-block">เวลาที่เหลือ</span>
-                <span class="fs-4 fw-bold text-dark"><span id="whackTimer">25</span> วิ</span>
+                <span class="fs-4 fw-bold"><span id="whackTimer">25</span> วิ</span>
               </div>
               <div class="col-6 col-md-3">
                 <span class="text-secondary small fw-bold d-block">🏆 สถิติสูงสุด</span>
@@ -688,16 +767,16 @@ if ($res_store && $res_store->num_rows > 0) {
             </div>
           </div>
 
-          <!-- ==================== เกมที่ 4: จูนแอร์ 25°C (Cool Thermostat) ==================== -->
+          <!-- ==================== เกมที่ 4: จูนแอร์ 25°C (Cool Thermostat - อัปเกรดใหม่) ==================== -->
           <div class="tab-pane fade" id="game4" role="tabpanel">
             <div class="row g-2 align-items-center mb-3 p-3 hud-box text-center">
               <div class="col-6 col-md-3">
                 <span class="text-secondary small fw-bold d-block">รอบที่เล่น</span>
-                <span class="fs-4 fw-bold text-dark"><span id="thermoRound">0</span> / 5</span>
+                <span class="fs-4 fw-bold"><span id="thermoRound">0</span> / 5</span>
               </div>
               <div class="col-6 col-md-3">
-                <span class="text-secondary small fw-bold d-block">ความเร็วเข็ม</span>
-                <span class="fs-5 fw-bold text-primary" id="thermoSpeedLabel">ระดับ 1 (ปกติ)</span>
+                <span class="text-secondary small fw-bold d-block">เงื่อนไขรอบนี้</span>
+                <span class="fs-6 fw-bold text-primary" id="thermoModeLabel">ปกติ • โซนกว้าง</span>
               </div>
               <div class="col-6 col-md-3">
                 <span class="text-secondary small fw-bold d-block">คะแนนสะสม</span>
@@ -710,27 +789,33 @@ if ($res_store && $res_store->num_rows > 0) {
             </div>
 
             <div class="p-4 hud-box text-center">
-              <h5 class="fw-bold text-dark mb-1">🌡️ กดหยุดเข็มให้ตรงโซนสีเขียวประหยัดไฟ (25.0°C)</h5>
-              <p class="text-muted small mb-3">ยิ่งใกล้ 25.0°C ยิ่งได้คะแนนเยอะ (กดปุ่มด้านล่าง หรือกด <strong>Spacebar</strong> เพื่อหยุดเข็ม)</p>
+              <div class="thermo-round-pills mb-3" id="thermoRoundPills">
+                <span class="thermo-pill" data-r="1">รอบ 1: --</span>
+                <span class="thermo-pill" data-r="2">รอบ 2: --</span>
+                <span class="thermo-pill" data-r="3">รอบ 3: --</span>
+                <span class="thermo-pill" data-r="4">รอบ 4: --</span>
+                <span class="thermo-pill" data-r="5">รอบ 5: --</span>
+              </div>
 
-              <!-- หน้าปัดแสดงอุณหภูมิปัจจุบัน -->
+              <h5 class="fw-bold mb-1">🌡️ ล็อกอุณหภูมิให้ตรงเป้า <span class="text-success" id="thermoTargetText">25.0°C</span></h5>
+              <p class="text-muted small mb-3">รอบหลังๆ จะมีทั้ง <strong>โซนแคบลง</strong>, <strong>เป้าขยับ</strong> หรือ <strong>ลมแอร์ปะทะเข็ม</strong>! (กดปุ่ม หรือ <strong>Spacebar</strong>)</p>
+
               <div class="thermo-display text-primary my-3" id="thermoTempDisplay">25.0°C</div>
 
-              <!-- แถบเกจวัดอุณหภูมิ (16°C ถึง 34°C) -->
-              <div class="mx-auto mb-2" style="max-width: 560px;">
+              <div class="mx-auto mb-2" style="max-width: 580px;">
                 <div class="d-flex justify-content-between small fw-bold text-muted px-1 mb-1">
-                  <span class="text-info">16°C (หนาวสั่น)</span>
-                  <span class="text-success">🎯 24°C - 26°C (เบอร์ 5)</span>
+                  <span class="text-info">16°C (หนาวจัด)</span>
+                  <span class="text-success" id="thermoZoneHint">🎯 เป้า 25.0°C (เบอร์ 5)</span>
                   <span class="text-danger">34°C (ร้อนจัด)</span>
                 </div>
                 <div class="thermo-track">
-                  <div class="thermo-sweetspot">25°C</div>
+                  <div class="thermo-sweetspot" id="thermoSweetspot">25°C</div>
                   <div class="thermo-cursor" id="thermoCursor"></div>
                 </div>
               </div>
 
               <div id="thermoFeedback" class="fw-bold my-3 text-secondary" style="min-height: 28px;">
-                กดปุ่ม "ล็อกอุณหภูมิ!" เมื่อเข็มวิ่งเข้าโซนสีเขียวตรงกลาง
+                กดปุ่ม "ล็อกอุณหภูมิ!" หรือกด Spacebar เพื่อหยุดเข็ม
               </div>
 
               <div class="d-flex justify-content-center gap-2 mt-3">
@@ -740,7 +825,7 @@ if ($res_store && $res_store->num_rows > 0) {
             </div>
           </div>
 
-          <!-- ==================== เกมที่ 5: เรียงท่อแอร์ (Pipe Connect Real Path) ==================== -->
+          <!-- ==================== เกมที่ 5: เรียงท่อแอร์ (Pipe Connect - อัปเกรดใหม่) ==================== -->
           <div class="tab-pane fade" id="game5" role="tabpanel">
             <div class="row g-2 align-items-center mb-3 p-3 hud-box text-center">
               <div class="col-6 col-md-3">
@@ -767,7 +852,7 @@ if ($res_store && $res_store->num_rows > 0) {
 
             <div class="text-center mb-3">
               <p class="small text-muted mb-2" id="pipeRuleText">
-                💡 <strong>กติกา:</strong> คลิกหมุนท่อน้ำยา R32 (ท่อตรง / ท่อโค้ง / สามทาง) เชื่อมจาก <strong>☀️ คอยล์ร้อน</strong> ไปยัง <strong>❄️ คอยล์เย็น</strong> ให้สำเร็จ!
+                💡 <strong>กติกา:</strong> คลิกหมุนท่อน้ำยา R32 เชื่อมจาก <strong>☀️ คอยล์ร้อน</strong> ไปยัง <strong>❄️ คอยล์เย็น</strong> หลีกเลี่ยงจุดความร้อน 🔥 • หมุนแล้ว <strong id="pipeRotCount">0</strong> ครั้ง
               </p>
               <button class="btn btn-primary fw-bold px-4 shadow-sm" id="btnStartPipe">🔧 เริ่มเดินท่อแอร์!</button>
             </div>
@@ -789,7 +874,7 @@ if ($res_store && $res_store->num_rows > 0) {
             </div>
 
             <div id="pipeResultAlert" class="alert alert-success text-center mt-3 mb-0 d-none rounded-4">
-              <h5 class="fw-bold mb-1">🎉 หมดเวลา! เดินท่อน้ำยาแอร์สำเร็จ</h5>
+              <h5 class="fw-bold mb-1">🎉 หมดเวลา! สรุปผลการเดินท่อแอร์</h5>
               <p class="small mb-0" id="pipeResultDesc"></p>
             </div>
           </div>
@@ -918,20 +1003,21 @@ if ($res_store && $res_store->num_rows > 0) {
             <div class="p-4 hud-box text-center">
               <div id="ecoStartBox">
                 <div class="display-4 mb-2">⚡🌱5️⃣</div>
-                <h5 class="fw-bold text-dark mb-1">กติกาเกมคัดแยกพลังงานเบอร์ 5</h5>
-                <p class="text-muted small mb-4">กดแยกปุ่มให้ไวที่สุด! ฝั่งซ้ายสำหรับพฤติกรรมประหยัดไฟเบอร์ 5 หรือฝั่งขวาสำหรับพฤติกรรมกินไฟสูง</p>
+                <h5 class="fw-bold mb-1">กติกาเกมคัดแยกพลังงานเบอร์ 5</h5>
+                <p class="text-muted small mb-4">กดแยกปุ่มให้ไวที่สุด! (ใช้ปุ่ม <strong>←</strong> และ <strong>→</strong> บนคีย์บอร์ดก็ได้)</p>
                 <button class="btn btn-success btn-lg px-5 fw-bold shadow" id="btnStartEco">⚡ เริ่มคัดแยกพลังงาน!</button>
               </div>
 
               <div id="ecoPlayBox" class="d-none">
                 <div class="display-2 my-2" id="ecoCardIcon">❄️</div>
-                <h4 class="fw-bold text-dark mb-4" id="ecoCardText">ระบบ Inverter ประหยัดไฟ</h4>
-                <div class="d-flex flex-wrap justify-content-center gap-3 mx-auto" style="max-width: 480px;">
+                <h4 class="fw-bold mb-2" id="ecoCardText">ระบบ Inverter ประหยัดไฟ</h4>
+                <div class="small fw-semibold mb-4" id="ecoLastStatus" style="min-height: 22px;"></div>
+                <div class="d-flex flex-wrap justify-content-center gap-3 mx-auto" style="max-width: 500px;">
                   <button type="button" class="btn btn-success btn-lg flex-fill fw-bold py-3 shadow-sm" id="btnEcoTrue">
-                    ✅ ประหยัดไฟเบอร์ 5
+                    ✅ ประหยัดไฟเบอร์ 5 (←)
                   </button>
                   <button type="button" class="btn btn-danger btn-lg flex-fill fw-bold py-3 shadow-sm" id="btnEcoFalse">
-                    ❌ กินไฟสูง / สิ้นเปลือง
+                    ❌ กินไฟสูง (→)
                   </button>
                 </div>
               </div>
@@ -956,6 +1042,47 @@ if ($res_store && $res_store->num_rows > 0) {
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+  // ========================================================
+  // เอฟเฟกต์เสียงสังเคราะห์เบาๆ (เปิด/ปิดได้)
+  // ========================================================
+  let soundEnabled = localStorage.getItem('air_sound_on') !== '0';
+  let audioCtx = null;
+  const btnToggleSound = document.getElementById('btnToggleSound');
+
+  function syncSoundButton() {
+    btnToggleSound.textContent = soundEnabled ? '🔊 เสียง: เปิด' : '🔇 เสียง: ปิด';
+  }
+  syncSoundButton();
+
+  btnToggleSound.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    localStorage.setItem('air_sound_on', soundEnabled ? '1' : '0');
+    syncSoundButton();
+    if (soundEnabled) playTone(660, 0.08, 'sine', 0.05);
+  });
+
+  function playTone(freq = 580, duration = 0.08, type = 'sine', gainVal = 0.06) {
+    if (!soundEnabled) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (_) {}
+  }
+
   // ========================================================
   // ตัวช่วยแสดงตัวเลขคะแนนลอย & โหลดสถิติสูงสุด (High Scores)
   // ========================================================
@@ -1020,6 +1147,7 @@ if ($res_store && $res_store->num_rows > 0) {
 
   function switchGameTab(targetId, btnElement) {
     currentActiveTab = targetId;
+    playTone(520, 0.06, 'triangle', 0.04);
 
     document.querySelectorAll('#gameTabs .game-selector-btn').forEach(btn => btn.classList.remove('active'));
     btnElement.classList.add('active');
@@ -1083,6 +1211,7 @@ if ($res_store && $res_store->num_rows > 0) {
     clearDropItems();
 
     dropTimeSelect.disabled = true;
+    playTone(620, 0.1, 'sine', 0.06);
 
     dropTimerId = setInterval(() => {
       dropTimeLeft--;
@@ -1125,6 +1254,7 @@ if ($res_store && $res_store->num_rows > 0) {
       e.stopPropagation();
       dropScore += 1000;
       dropScoreTxt.textContent = dropScore.toLocaleString();
+      playTone(840, 0.07, 'sine', 0.05);
 
       showFloatingScore(dropArea, parseFloat(item.style.left), posY, '+1,000', 'text-primary');
 
@@ -1143,6 +1273,7 @@ if ($res_store && $res_store->num_rows > 0) {
     clearInterval(dropTimerId);
     clearInterval(dropSpawnId);
     clearDropItems();
+    playTone(440, 0.18, 'triangle', 0.06);
 
     dropTimeSelect.disabled = false;
     dropFinalScore.textContent = dropScore.toLocaleString();
@@ -1211,8 +1342,6 @@ if ($res_store && $res_store->num_rows > 0) {
     totalPairs = currentLevel === 'easy' ? 4 : (currentLevel === 'hard' ? 8 : 6);
 
     matchTotalTxt.textContent = totalPairs;
-    const isSmallScreen = window.innerWidth <= 450;
-    memoryBoard.style.gridTemplateColumns = isSmallScreen ? 'repeat(4, 66px)' : 'repeat(4, 82px)';
     memoryBoard.innerHTML = '';
 
     const selectedIcons = ALL_ICONS.slice(0, totalPairs);
@@ -1237,6 +1366,7 @@ if ($res_store && $res_store->num_rows > 0) {
     if (lockBoard || this === firstCard || this.classList.contains('matched')) return;
 
     this.classList.remove('hidden-card');
+    playTone(540, 0.05, 'sine', 0.04);
 
     if (!firstCard) {
       firstCard = this;
@@ -1255,6 +1385,7 @@ if ($res_store && $res_store->num_rows > 0) {
       secondCard.classList.add('matched');
       matchedPairs++;
       matchFoundTxt.textContent = matchedPairs;
+      playTone(780, 0.1, 'triangle', 0.05);
       resetCards();
 
       if (matchedPairs === totalPairs) {
@@ -1272,6 +1403,7 @@ if ($res_store && $res_store->num_rows > 0) {
       }
     } else {
       lockBoard = true;
+      playTone(280, 0.1, 'sawtooth', 0.03);
       setTimeout(() => {
         firstCard.classList.add('hidden-card');
         secondCard.classList.add('hidden-card');
@@ -1317,6 +1449,7 @@ if ($res_store && $res_store->num_rows > 0) {
     whackResultAlert.classList.add('d-none');
     whackSpeedSelect.disabled = true;
     btnStartWhack.textContent = '🔄 เริ่มใหม่';
+    playTone(620, 0.1, 'sine', 0.06);
 
     const speed = parseInt(whackSpeedSelect.value);
 
@@ -1356,10 +1489,12 @@ if ($res_store && $res_store->num_rows > 0) {
       if (hole.dataset.type === 'heat') {
         whackScore += 10;
         hole.innerHTML = '💥';
+        playTone(760, 0.07, 'sine', 0.05);
         showFloatingScore(hole, 35, 15, '+10', 'text-success');
       } else if (hole.dataset.type === 'cool') {
         whackScore = Math.max(0, whackScore - 5);
         hole.innerHTML = '🥶';
+        playTone(240, 0.12, 'sawtooth', 0.04);
         showFloatingScore(hole, 35, 15, '-5', 'text-danger');
       }
 
@@ -1397,20 +1532,31 @@ if ($res_store && $res_store->num_rows > 0) {
   btnStartWhack.addEventListener('click', startWhackGame);
 
   // ========================================================
-  // เกมที่ 4: จูนแอร์ 25°C (Cool Thermostat)
+  // เกมที่ 4: จูนแอร์ 25°C (Cool Thermostat - อัปเกรดลูกเล่นรายรอบ)
   // ========================================================
   const thermoRoundTxt = document.getElementById('thermoRound');
-  const thermoSpeedLabel = document.getElementById('thermoSpeedLabel');
+  const thermoModeLabel = document.getElementById('thermoModeLabel');
   const thermoScoreTxt = document.getElementById('thermoScore');
   const thermoTempDisplay = document.getElementById('thermoTempDisplay');
   const thermoCursor = document.getElementById('thermoCursor');
+  const thermoSweetspot = document.getElementById('thermoSweetspot');
+  const thermoTargetText = document.getElementById('thermoTargetText');
+  const thermoZoneHint = document.getElementById('thermoZoneHint');
   const thermoFeedback = document.getElementById('thermoFeedback');
+  const thermoRoundPills = document.querySelectorAll('#thermoRoundPills .thermo-pill');
   const btnActionThermo = document.getElementById('btnActionThermo');
   const btnResetThermo = document.getElementById('btnResetThermo');
 
+  const THERMO_ROUNDS = [
+    { targetTemp: 25.0, widthPct: 14, speed: 1.35, wind: 0,    label: 'รอบ 1: โซนกว้าง • ลมนิ่ง' },
+    { targetTemp: 25.0, widthPct: 10, speed: 1.75, wind: 0,    label: 'รอบ 2: โซนแคบลง!' },
+    { targetTemp: 24.0, widthPct: 10, speed: 2.05, wind: 0,    label: 'รอบ 3: เป้าขยับ 24.0°C!' },
+    { targetTemp: 25.0, widthPct: 9,  speed: 2.30, wind: 0.28, label: 'รอบ 4: มีลมแอร์ปะทะเข็ม!' },
+    { targetTemp: 26.0, widthPct: 8,  speed: 2.65, wind: 0.36, label: 'รอบ 5: โซนจิ๋ว + ลมแรง!' }
+  ];
+
   let thermoPos = 50;
   let thermoDir = 1;
-  let thermoSpeed = 1.15;
   let thermoRound = 1;
   let thermoScore = 0;
   let thermoAnimId = null;
@@ -1420,27 +1566,56 @@ if ($res_store && $res_store->num_rows > 0) {
     return (16 + (pos / 100) * 18).toFixed(1);
   }
 
+  function tempToPos(temp) {
+    return ((temp - 16) / 18) * 100;
+  }
+
+  function applyThermoRoundConfig(rIdx) {
+    const cfg = THERMO_ROUNDS[rIdx - 1] || THERMO_ROUNDS[0];
+    const centerPct = tempToPos(cfg.targetTemp);
+    const leftPct = Math.max(4, Math.min(96 - cfg.widthPct, centerPct - cfg.widthPct / 2));
+
+    thermoSweetspot.style.left = leftPct + '%';
+    thermoSweetspot.style.width = cfg.widthPct + '%';
+    thermoSweetspot.textContent = cfg.targetTemp.toFixed(0) + '°C';
+    thermoTargetText.textContent = cfg.targetTemp.toFixed(1) + '°C';
+    thermoZoneHint.textContent = `🎯 เป้า ${cfg.targetTemp.toFixed(1)}°C`;
+    thermoModeLabel.textContent = cfg.label;
+  }
+
   function initThermoGame() {
     stopThermoLoop();
     thermoRound = 1;
     thermoScore = 0;
-    thermoSpeed = 1.15;
+    thermoPos = 15;
+    thermoDir = 1;
+
     thermoRoundTxt.textContent = thermoRound;
     thermoScoreTxt.textContent = thermoScore;
-    thermoSpeedLabel.textContent = 'ระดับ 1 (ปกติ)';
     thermoFeedback.className = 'fw-bold my-3 text-secondary';
-    thermoFeedback.textContent = 'กดปุ่ม "ล็อกอุณหภูมิ!" หรือกด Spacebar เมื่อเข็มวิ่งเข้าโซนสีเขียว (25.0°C)';
+    thermoFeedback.textContent = 'กดปุ่ม "ล็อกอุณหภูมิ!" หรือกด Spacebar เมื่อเข็มวิ่งเข้าโซนเป้าหมาย';
     btnActionThermo.classList.remove('d-none');
     btnActionThermo.disabled = false;
     btnResetThermo.classList.add('d-none');
+
+    thermoRoundPills.forEach((pill, i) => {
+      pill.className = 'thermo-pill';
+      pill.textContent = `รอบ ${i + 1}: --`;
+    });
+
+    applyThermoRoundConfig(thermoRound);
     startThermoLoop();
   }
 
   function startThermoLoop() {
     isThermoRunning = true;
+    const cfg = THERMO_ROUNDS[thermoRound - 1] || THERMO_ROUNDS[0];
+
     function step() {
       if (!isThermoRunning) return;
-      thermoPos += thermoDir * thermoSpeed;
+      const windPull = cfg.wind ? Math.sin(performance.now() * 0.0045) * cfg.wind : 0;
+      thermoPos += (thermoDir * cfg.speed) + windPull;
+
       if (thermoPos >= 100) {
         thermoPos = 100;
         thermoDir = -1;
@@ -1464,27 +1639,40 @@ if ($res_store && $res_store->num_rows > 0) {
     if (!isThermoRunning || btnActionThermo.disabled) return;
     stopThermoLoop();
 
+    const cfg = THERMO_ROUNDS[thermoRound - 1] || THERMO_ROUNDS[0];
     const temp = parseFloat(posToTemp(thermoPos));
-    const diff = Math.abs(temp - 25.0);
+    const diff = Math.abs(temp - cfg.targetTemp);
     let points = 0;
     let msg = '';
+    let pillClass = 'thermo-pill done';
 
-    if (diff <= 0.3) {
+    if (diff <= 0.35) {
       points = 100;
-      msg = `🎯 แม่นยำระดับเทพ! (${temp}°C) เย็นฉ่ำประหยัดไฟเบอร์ 5 (+100 แต้ม)`;
+      pillClass = 'thermo-pill perfect';
+      playTone(880, 0.14, 'sine', 0.06);
+      msg = `🎯 เป๊ะมาก! (${temp}°C vs เป้า ${cfg.targetTemp.toFixed(1)}°C) (+100 แต้ม)`;
       thermoFeedback.className = 'fw-bold my-3 text-success';
     } else if (diff <= 1.2) {
-      points = 60;
-      msg = `❄️ เยี่ยมมาก! (${temp}°C) อยู่ในเกณฑ์เย็นสบาย (+60 แต้ม)`;
+      points = 65;
+      playTone(680, 0.1, 'sine', 0.05);
+      msg = `❄️ เยี่ยมเลย! (${temp}°C) ใกล้เป้ามาก (+65 แต้ม)`;
       thermoFeedback.className = 'fw-bold my-3 text-primary';
-    } else if (diff <= 2.5) {
-      points = 25;
-      msg = `🌬️ พอใช้ได้ (${temp}°C) คลาดเคลื่อนเล็กน้อย (+25 แต้ม)`;
+    } else if (diff <= 2.4) {
+      points = 30;
+      playTone(500, 0.08, 'triangle', 0.04);
+      msg = `🌬️ พอใช้ได้ (${temp}°C) ห่างเป้าเล็กน้อย (+30 แต้ม)`;
       thermoFeedback.className = 'fw-bold my-3 text-warning';
     } else {
       points = 0;
-      msg = temp < 25 ? `🥶 หนาวเกินไป! (${temp}°C) เปลืองไฟ (+0 แต้ม)` : `🥵 ร้อนเกินไป! (${temp}°C) แอร์ไม่เย็น (+0 แต้ม)`;
+      playTone(250, 0.12, 'sawtooth', 0.04);
+      msg = `🔥 คลาดเป้าไปหน่อย (${temp}°C vs เป้า ${cfg.targetTemp.toFixed(1)}°C) (+0 แต้ม)`;
       thermoFeedback.className = 'fw-bold my-3 text-danger';
+    }
+
+    const activePill = thermoRoundPills[thermoRound - 1];
+    if (activePill) {
+      activePill.className = pillClass;
+      activePill.textContent = `รอบ ${thermoRound}: +${points}`;
     }
 
     thermoScore += points;
@@ -1495,9 +1683,8 @@ if ($res_store && $res_store->num_rows > 0) {
       btnActionThermo.disabled = true;
       setTimeout(() => {
         thermoRound++;
-        thermoSpeed += 0.45;
         thermoRoundTxt.textContent = thermoRound;
-        thermoSpeedLabel.textContent = `ระดับ ${thermoRound} (เร็วขึ้น!)`;
+        applyThermoRoundConfig(thermoRound);
         btnActionThermo.disabled = false;
         startThermoLoop();
       }, 1150);
@@ -1522,11 +1709,17 @@ if ($res_store && $res_store->num_rows > 0) {
     if (e.code === 'Space' && currentActiveTab === 'game4') {
       e.preventDefault();
       lockThermostat();
+    } else if (e.code === 'ArrowLeft' && currentActiveTab === 'game8' && isEcoPlaying) {
+      e.preventDefault();
+      answerEco(true);
+    } else if (e.code === 'ArrowRight' && currentActiveTab === 'game8' && isEcoPlaying) {
+      e.preventDefault();
+      answerEco(false);
     }
   });
 
   // ========================================================
-  // เกมที่ 5: เรียงท่อแอร์ (Pipe Connect - ท่อตรง/โค้ง/สามทาง เชื่อมคอยล์ร้อน-เย็น)
+  // เกมที่ 5: เรียงท่อแอร์ (Pipe Connect - เส้นทางซับซ้อนขึ้น + บล็อกความร้อน)
   // ========================================================
   const pipeLevelSelect = document.getElementById('pipeLevelSelect');
   const pipeArenaBox    = document.getElementById('pipeArenaBox');
@@ -1535,17 +1728,17 @@ if ($res_store && $res_store->num_rows > 0) {
   const pipeStageTxt    = document.getElementById('pipeStage');
   const pipeScoreTxt    = document.getElementById('pipeScore');
   const pipeTimerTxt    = document.getElementById('pipeTimer');
+  const pipeRotCountTxt = document.getElementById('pipeRotCount');
   const btnStartPipe    = document.getElementById('btnStartPipe');
   const pipeResultAlert = document.getElementById('pipeResultAlert');
   const pipeResultDesc  = document.getElementById('pipeResultDesc');
 
   const PIPE_CONFIG = {
-    easy:   { rows: 3, cols: 4, time: 45, points: 100 },
-    normal: { rows: 4, cols: 4, time: 40, points: 150 },
-    hard:   { rows: 4, cols: 5, time: 35, points: 220 }
+    easy:   { rows: 3, cols: 4, time: 45, points: 120, blocks: 1 },
+    normal: { rows: 4, cols: 4, time: 40, points: 180, blocks: 2 },
+    hard:   { rows: 4, cols: 5, time: 35, points: 250, blocks: 3 }
   };
 
-  // ทิศทางเชื่อมต่อพื้นฐานก่อนหมุน: [บน(0), ขวา(1), ล่าง(2), ซ้าย(3)]
   const PIPE_SHAPES = {
     straight: {
       dirs: [0, 1, 0, 1],
@@ -1563,6 +1756,7 @@ if ($res_store && $res_store->num_rows > 0) {
 
   let pipeScore = 0;
   let pipeStage = 1;
+  let pipeRotCount = 0;
   let pipeTimeLeft = 40;
   let pipeTimerId = null;
   let isPipePlaying = false;
@@ -1592,12 +1786,14 @@ if ($res_store && $res_store->num_rows > 0) {
     const cfg = PIPE_CONFIG[pipeLevelSelect.value];
     pipeScore = 0;
     pipeStage = 1;
+    pipeRotCount = 0;
     pipeTimeLeft = cfg.time;
     isPipePlaying = true;
     isPipeTransitioning = false;
 
     pipeScoreTxt.textContent = pipeScore;
     pipeStageTxt.textContent = pipeStage;
+    pipeRotCountTxt.textContent = pipeRotCount;
     pipeTimerTxt.textContent = pipeTimeLeft;
     pipeResultAlert.classList.add('d-none');
     pipeLevelSelect.disabled = true;
@@ -1619,6 +1815,7 @@ if ($res_store && $res_store->num_rows > 0) {
     isPipeTransitioning = false;
     pipeTargetNode.classList.remove('target-cooled');
 
+    // สร้างเส้นทางหลักที่บังคับให้มีการเลี้ยวขึ้น-ลงหลายจุดตามด่าน
     let r = Math.floor(Math.random() * rows);
     let c = 0;
     pipeStartRow = r;
@@ -1626,18 +1823,36 @@ if ($res_store && $res_store->num_rows > 0) {
     const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
     visited[r][c] = true;
 
+    let minTurns = Math.min(rows + 1, 2 + Math.floor(pipeStage / 2));
+    let turnsMade = 0;
+    let lastMove = 'right';
+
     while (c < cols - 1) {
-      const choices = [{ r, c: c + 1, w: 3 }];
-      if (r > 0 && !visited[r - 1][c]) choices.push({ r: r - 1, c, w: 2 });
-      if (r < rows - 1 && !visited[r + 1][c]) choices.push({ r: r + 1, c, w: 2 });
+      const options = [];
+      const canUp = r > 0 && !visited[r - 1][c];
+      const canDown = r < rows - 1 && !visited[r + 1][c];
+      const canRight = c < cols - 1;
+
+      if (turnsMade < minTurns && (canUp || canDown)) {
+        if (canUp) options.push({ r: r - 1, c, move: 'up', w: 4 });
+        if (canDown) options.push({ r: r + 1, c, move: 'down', w: 4 });
+        if (canRight && turnsMade >= 1) options.push({ r, c: c + 1, move: 'right', w: 1 });
+      } else {
+        if (canRight) options.push({ r, c: c + 1, move: 'right', w: 3 });
+        if (canUp) options.push({ r: r - 1, c, move: 'up', w: 2 });
+        if (canDown) options.push({ r: r + 1, c, move: 'down', w: 2 });
+      }
 
       const pool = [];
-      choices.forEach(ch => {
-        for (let k = 0; k < ch.w; k++) pool.push(ch);
+      options.forEach(op => {
+        for (let k = 0; k < op.w; k++) pool.push(op);
       });
-      const next = pool[Math.floor(Math.random() * pool.length)];
-      r = next.r;
-      c = next.c;
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+      if (chosen.move !== lastMove) turnsMade++;
+      lastMove = chosen.move;
+
+      r = chosen.r;
+      c = chosen.c;
       visited[r][c] = true;
       path.push({ r, c });
     }
@@ -1656,19 +1871,33 @@ if ($res_store && $res_store->num_rows > 0) {
         if (nb.c < curr.c) need[3] = 1;
       });
 
-      let type = 'straight';
-      if ((need[0] && need[2]) || (need[1] && need[3])) {
-        type = Math.random() < 0.25 ? 'tee' : 'straight';
-      } else {
-        type = Math.random() < 0.25 ? 'tee' : 'elbow';
-      }
+      const isStraight = (need[0] && need[2]) || (need[1] && need[3]);
+      let type = isStraight ? 'straight' : 'elbow';
+      if (Math.random() < 0.22) type = 'tee';
 
       const randRot = Math.floor(Math.random() * 4);
       pipeGrid[curr.r][curr.c] = {
         type,
         rot: randRot,
-        visualDeg: randRot * 90
+        visualDeg: randRot * 90,
+        blocked: false
       };
+    }
+
+    // วางบล็อกความร้อน (🔥) นอกเส้นทางหลักเพื่อเพิ่มความท้าทาย
+    const blockTarget = Math.min(cfg.blocks + Math.floor((pipeStage - 1) / 2), 4);
+    let placedBlocks = 0;
+    const candidates = [];
+    for (let rr = 0; rr < rows; rr++) {
+      for (let cc = 0; cc < cols; cc++) {
+        if (!visited[rr][cc]) candidates.push({ rr, cc });
+      }
+    }
+    candidates.sort(() => Math.random() - 0.5);
+    for (const spot of candidates) {
+      if (placedBlocks >= blockTarget) break;
+      pipeGrid[spot.rr][spot.cc] = { blocked: true };
+      placedBlocks++;
     }
 
     const randomTypes = ['straight', 'elbow', 'tee'];
@@ -1677,12 +1906,12 @@ if ($res_store && $res_store->num_rows > 0) {
         if (!pipeGrid[rr][cc]) {
           const t = randomTypes[Math.floor(Math.random() * randomTypes.length)];
           const rot = Math.floor(Math.random() * 4);
-          pipeGrid[rr][cc] = { type: t, rot, visualDeg: rot * 90 };
+          pipeGrid[rr][cc] = { type: t, rot, visualDeg: rot * 90, blocked: false };
         }
       }
     }
 
-    if (evaluatePipeFlow().solved) {
+    if (evaluatePipeFlow().solved && !pipeGrid[pipeStartRow][0].blocked) {
       pipeGrid[pipeStartRow][0].rot = (pipeGrid[pipeStartRow][0].rot + 1) % 4;
       pipeGrid[pipeStartRow][0].visualDeg += 90;
     }
@@ -1698,6 +1927,7 @@ if ($res_store && $res_store->num_rows > 0) {
 
     for (let r = 0; r < rows; r++) {
       const cell = pipeGrid[r][0];
+      if (!cell || cell.blocked) continue;
       const dirs = getRotatedDirs(cell.type, cell.rot);
       if (dirs[3] === 1) {
         powered[r][0] = true;
@@ -1718,7 +1948,9 @@ if ($res_store && $res_store->num_rows > 0) {
           const nr = r + dr[d];
           const nc = c + dc[d];
           if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && !powered[nr][nc]) {
-            const nbDirs = getRotatedDirs(pipeGrid[nr][nc].type, pipeGrid[nr][nc].rot);
+            const nb = pipeGrid[nr][nc];
+            if (!nb || nb.blocked) continue;
+            const nbDirs = getRotatedDirs(nb.type, nb.rot);
             if (nbDirs[opp[d]] === 1) {
               powered[nr][nc] = true;
               queue.push({ r: nr, c: nc });
@@ -1731,10 +1963,13 @@ if ($res_store && $res_store->num_rows > 0) {
     let solved = false;
     for (let r = 0; r < rows; r++) {
       if (powered[r][cols - 1]) {
-        const dirs = getRotatedDirs(pipeGrid[r][cols - 1].type, pipeGrid[r][cols - 1].rot);
-        if (dirs[1] === 1) {
-          solved = true;
-          break;
+        const lastCell = pipeGrid[r][cols - 1];
+        if (lastCell && !lastCell.blocked) {
+          const dirs = getRotatedDirs(lastCell.type, lastCell.rot);
+          if (dirs[1] === 1) {
+            solved = true;
+            break;
+          }
         }
       }
     }
@@ -1754,6 +1989,15 @@ if ($res_store && $res_store->num_rows > 0) {
       for (let c = 0; c < cols; c++) {
         const cell = pipeGrid[r][c];
         const tile = document.createElement('div');
+
+        if (cell.blocked) {
+          tile.className = 'pipe-tile blocked';
+          tile.title = 'จุดความร้อนสูง หมุนท่อผ่านไม่ได้';
+          tile.textContent = '🔥';
+          pipeBoard.appendChild(tile);
+          continue;
+        }
+
         tile.className = 'pipe-tile' + (powered[r][c] ? ' powered' : '') + (solved ? ' solved' : '');
         tile.innerHTML = `<svg viewBox="0 0 60 60" style="transform: rotate(${cell.visualDeg}deg);">${PIPE_SHAPES[cell.type].svg}</svg>`;
 
@@ -1761,6 +2005,9 @@ if ($res_store && $res_store->num_rows > 0) {
           if (!isPipePlaying || isPipeTransitioning) return;
           cell.rot = (cell.rot + 1) % 4;
           cell.visualDeg += 90;
+          pipeRotCount++;
+          pipeRotCountTxt.textContent = pipeRotCount;
+          playTone(460, 0.05, 'sine', 0.04);
           renderPipeBoard();
         });
 
@@ -1771,12 +2018,15 @@ if ($res_store && $res_store->num_rows > 0) {
     if (solved && isPipePlaying && !isPipeTransitioning) {
       isPipeTransitioning = true;
       pipeTargetNode.classList.add('target-cooled');
-      pipeScore += cfg.points;
+      const bonus = Math.max(0, pipeTimeLeft * 5);
+      const earned = cfg.points + bonus;
+      pipeScore += earned;
       pipeStage++;
       pipeScoreTxt.textContent = pipeScore;
       pipeStageTxt.textContent = pipeStage;
+      playTone(820, 0.14, 'triangle', 0.06);
 
-      showFloatingScore(pipeArenaBox, pipeArenaBox.clientWidth / 2 - 30, 80, `+${cfg.points} แต้ม!`, 'text-success');
+      showFloatingScore(pipeArenaBox, pipeArenaBox.clientWidth / 2 - 42, 80, `+${earned} แต้ม!`, 'text-success');
 
       setTimeout(() => {
         if (isPipePlaying) buildPipeStage();
@@ -1796,7 +2046,7 @@ if ($res_store && $res_store->num_rows > 0) {
       updatePipeBestDisplay();
       recordText = ' 🏆 (ทำลายสถิติสูงสุดใหม่!)';
     }
-    pipeResultDesc.textContent = `คุณเดินท่อน้ำยาแอร์ผ่านไป ${pipeStage - 1} ด่าน ทำได้ ${pipeScore} แต้ม!${recordText}`;
+    pipeResultDesc.textContent = `เดินท่อผ่านไป ${pipeStage - 1} ด่าน (หมุนรวม ${pipeRotCount} ครั้ง) ทำได้ ${pipeScore} แต้ม!${recordText}`;
     pipeResultAlert.classList.remove('d-none');
   }
 
@@ -1810,7 +2060,7 @@ if ($res_store && $res_store->num_rows > 0) {
   btnStartPipe.addEventListener('click', startPipeGame);
 
   // ========================================================
-  // เกมที่ 6: จำรหัสรีโมทแอร์ (Simon Remote - ปรับระดับความยากได้)
+  // เกมที่ 6: จำรหัสรีโมทแอร์ (Simon Remote)
   // ========================================================
   const simonLevelSelect = document.getElementById('simonLevelSelect');
   const simonPads = document.querySelectorAll('#simonBoard .simon-pad');
@@ -1824,6 +2074,7 @@ if ($res_store && $res_store->num_rows > 0) {
     normal: { stepDelay: 500, litMs: 260, points: 75 },
     hard:   { stepDelay: 320, litMs: 170, points: 110 }
   };
+  const SIMON_TONES = [523.25, 659.25, 783.99, 987.77];
 
   let simonSeq = [];
   let simonUserStep = 0;
@@ -1849,6 +2100,7 @@ if ($res_store && $res_store->num_rows > 0) {
     const el = simonPads[padIdx];
     if (!el) return;
     el.classList.add('lit');
+    playTone(SIMON_TONES[padIdx] || 600, 0.12, 'sine', 0.05);
     const t = setTimeout(() => el.classList.remove('lit'), customLitMs || cfg.litMs);
     simonTimeouts.push(t);
   }
@@ -1904,6 +2156,7 @@ if ($res_store && $res_store->num_rows > 0) {
       } else {
         simonAccepting = false;
         simonLevelSelect.disabled = false;
+        playTone(210, 0.22, 'sawtooth', 0.05);
         simonStatusTxt.textContent = `❌ กดผิด! จบที่ ${simonScore} แต้ม`;
         btnStartSimon.textContent = '📡 เล่นอีกรอบ!';
       }
@@ -1921,7 +2174,7 @@ if ($res_store && $res_store->num_rows > 0) {
   btnStartSimon.addEventListener('click', startSimonGame);
 
   // ========================================================
-  // เกมที่ 7: รับไอเย็นลงเครื่อง (Catch Breeze - ปรับระดับความยาก + Hitbox แม่นยำ)
+  // เกมที่ 7: รับไอเย็นลงเครื่อง (Catch Breeze)
   // ========================================================
   const catchLevelSelect = document.getElementById('catchLevelSelect');
   const catchArea = document.getElementById('catchGameArea');
@@ -1979,6 +2232,7 @@ if ($res_store && $res_store->num_rows > 0) {
     catchPaddle.style.width = cfg.paddleW + 'px';
     catchPaddle.style.left = '50%';
     catchLevelSelect.disabled = true;
+    playTone(620, 0.1, 'sine', 0.06);
 
     catchTimerId = setInterval(() => {
       catchTimeLeft--;
@@ -2033,9 +2287,11 @@ if ($res_store && $res_store->num_rows > 0) {
 
         if (isCold) {
           catchScore += 1000;
+          playTone(820, 0.07, 'sine', 0.05);
           showFloatingScore(catchArea, popX, popY, '+1,000', 'text-primary');
         } else {
           catchScore = Math.max(0, catchScore - 1500);
+          playTone(220, 0.14, 'sawtooth', 0.05);
           showFloatingScore(catchArea, popX, popY, '-1,500', 'text-danger');
         }
         catchScoreTxt.textContent = catchScore.toLocaleString();
@@ -2082,7 +2338,7 @@ if ($res_store && $res_store->num_rows > 0) {
   btnRestartCatch.addEventListener('click', startCatchGame);
 
   // ========================================================
-  // เกมที่ 8: แยกพลังงานเบอร์ 5 (Eco Sort - ปรับระดับความยากได้)
+  // เกมที่ 8: แยกพลังงานเบอร์ 5 (Eco Sort)
   // ========================================================
   const ecoLevelSelect = document.getElementById('ecoLevelSelect');
   const ecoStartBox = document.getElementById('ecoStartBox');
@@ -2091,6 +2347,7 @@ if ($res_store && $res_store->num_rows > 0) {
   const ecoResultDesc = document.getElementById('ecoResultDesc');
   const ecoCardIcon = document.getElementById('ecoCardIcon');
   const ecoCardText = document.getElementById('ecoCardText');
+  const ecoLastStatus = document.getElementById('ecoLastStatus');
   const ecoStreakTxt = document.getElementById('ecoStreak');
   const ecoScoreTxt = document.getElementById('ecoScore');
   const ecoTimerTxt = document.getElementById('ecoTimer');
@@ -2138,10 +2395,12 @@ if ($res_store && $res_store->num_rows > 0) {
     ecoScoreTxt.textContent = 0;
     ecoStreakTxt.textContent = 0;
     ecoTimerTxt.textContent = ecoTimeLeft;
+    ecoLastStatus.textContent = '';
     ecoLevelSelect.disabled = true;
     ecoStartBox.classList.add('d-none');
     ecoResultAlert.classList.add('d-none');
     ecoPlayBox.classList.remove('d-none');
+    playTone(620, 0.1, 'sine', 0.06);
 
     nextEcoQuestion();
     ecoTimerId = setInterval(() => {
@@ -2164,10 +2423,17 @@ if ($res_store && $res_store->num_rows > 0) {
     const cfg = ECO_CONFIG[ecoLevelSelect.value];
     if (userChoice === currentEcoQ.isEco) {
       ecoStreak++;
-      ecoScore += cfg.basePts + (ecoStreak * cfg.comboMult);
+      const gained = cfg.basePts + (ecoStreak * cfg.comboMult);
+      ecoScore += gained;
+      ecoLastStatus.className = 'small fw-bold text-success mb-4';
+      ecoLastStatus.textContent = `✅ ถูกต้อง! +${gained} แต้ม (คอมโบ ${ecoStreak}x)`;
+      playTone(760, 0.07, 'sine', 0.05);
     } else {
       ecoStreak = 0;
       ecoScore = Math.max(0, ecoScore - cfg.penalty);
+      ecoLastStatus.className = 'small fw-bold text-danger mb-4';
+      ecoLastStatus.textContent = cfg.penalty > 0 ? `❌ ผิดข้อ! -${cfg.penalty} แต้ม` : '❌ ผิดข้อ! (ระดับง่ายไม่หักแต้ม)';
+      playTone(230, 0.12, 'sawtooth', 0.04);
     }
     ecoStreakTxt.textContent = ecoStreak;
     ecoScoreTxt.textContent = ecoScore;

@@ -60,38 +60,47 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     if (empty($errors)) {
-        // ค้นหาจากชื่อผู้ใช้ (username) หรืออีเมล (email)
-        $stmt = $conn->prepare("SELECT * FROM users WHERE username = ? OR email = ? LIMIT 1");
+        // ค้นหาบัญชีที่ตรงกับ username หรือ email โดยให้บัญชีที่ยืนยันแล้ว (is_verified = 1) ขึ้นก่อน
+        $stmt = $conn->prepare("SELECT * FROM users WHERE username = ? OR email = ? ORDER BY COALESCE(is_verified, 0) DESC, id DESC");
         $stmt->bind_param("ss", $login_id, $login_id);
         $stmt->execute();
-        $result = $stmt->get_result();
+        $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $stmt->close();
 
-        if ($result->num_rows === 1) {
-            $user = $result->fetch_assoc();
+        if (!empty($rows)) {
+            $matched_verified_user = null;
+            $matched_unverified_user = null;
 
-            // ตรวจสอบรหัสผ่านรองรับทั้ง ENC: (AES-256), password_hash และ Plain text
-            if (verifyUserPassword($password, $user['password'])) {
-                // ตรวจสอบว่ายืนยันอีเมลหรือยัง (หากยังไม่ยืนยัน ให้ส่งไปหน้ากรอกรหัส OTP ก่อน)
-                if (isset($user['is_verified']) && (int)$user['is_verified'] === 0 && !empty($user['email'])) {
-                    $_SESSION['pending_verify_email'] = $user['email'];
-                    $stmt->close();
-                    header("Location: verify_email.php");
-                    exit();
+            foreach ($rows as $row) {
+                if (verifyUserPassword($password, $row['password'])) {
+                    $is_ver = isset($row['is_verified']) ? (int)$row['is_verified'] : 1;
+                    if ($is_ver === 1) {
+                        $matched_verified_user = $row;
+                        break;
+                    } elseif ($matched_unverified_user === null) {
+                        $matched_unverified_user = $row;
+                    }
                 }
+            }
 
-                // บันทึก Session ข้อมูลผู้ใช้
-                $_SESSION['user_id'] = $user['id'];
-                $_SESSION['username'] = $user['username'];
-                $_SESSION['role'] = $user['role'];
+            if ($matched_verified_user !== null) {
+                // ล้างค่าค้างที่เกี่ยวกับการรอ OTP หากล็อกอินด้วยบัญชีที่ยืนยันแล้วสำเร็จ
+                unset($_SESSION['pending_verify_email'], $_SESSION['demo_otp_preview']);
 
-                $stmt->close();
+                $_SESSION['user_id'] = $matched_verified_user['id'];
+                $_SESSION['username'] = $matched_verified_user['username'];
+                $_SESSION['role'] = $matched_verified_user['role'];
 
-                // แยกเส้นทางตามสิทธิ์ผู้ใช้งาน
-                if ($user['role'] === 'admin') {
+                if ($matched_verified_user['role'] === 'admin') {
                     header("Location: admin/dashboard.php");
                 } else {
                     header("Location: index.php");
                 }
+                exit();
+            } elseif ($matched_unverified_user !== null && !empty($matched_unverified_user['email'])) {
+                // ไปหน้ายืนยัน OTP เฉพาะกรณีที่รหัสผ่านตรงกับบัญชีที่ยังไม่ยืนยันตัวตนเท่านั้น
+                $_SESSION['pending_verify_email'] = $matched_unverified_user['email'];
+                header("Location: verify_email.php");
                 exit();
             } else {
                 $errors[] = "รหัสผ่านไม่ถูกต้อง";
@@ -99,8 +108,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         } else {
             $errors[] = "ไม่พบบัญชีผู้ใช้หรืออีเมลนี้ในระบบ";
         }
-
-        $stmt->close();
     }
 }
 ?>

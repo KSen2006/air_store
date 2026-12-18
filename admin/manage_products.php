@@ -209,12 +209,14 @@ function makeQueryString($page_num, $sort_col, $ord, $search, $brand, $btu, $sto
 
 function renderSortIcon($col, $current_sort, $current_order) {
     if ($col !== $current_sort) {
-        return '<i class="bi bi-arrow-down-up opacity-50 ms-1" style="font-size: 0.75rem;"></i>';
+        return '<i class="bi bi-arrow-down-up opacity-75 ms-1" style="font-size: 0.75rem;"></i>';
     }
     return $current_order === 'ASC'
         ? '<i class="bi bi-sort-up text-warning ms-1"></i>'
         : '<i class="bi bi-sort-down text-warning ms-1"></i>';
 }
+
+$has_active_filter = ($search !== '' || $brand !== '' || $btu !== '' || $stock_status !== '');
 ?>
 <!DOCTYPE html>
 <html lang="th">
@@ -236,7 +238,7 @@ function renderSortIcon($col, $current_sort, $current_order) {
       border: 1px solid #e2e8f0;
       border-radius: 14px;
       background: #ffffff;
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
       text-decoration: none;
       color: inherit;
       display: block;
@@ -246,8 +248,8 @@ function renderSortIcon($col, $current_sort, $current_order) {
       box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
     }
     .stat-card.active-stat {
-      border-color: #0d6efd;
-      box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.18);
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
     }
     .filter-box,
     .table-box {
@@ -256,23 +258,28 @@ function renderSortIcon($col, $current_sort, $current_order) {
       background: #ffffff;
       box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
     }
-    .table thead th {
-      background-color: #0f172a;
-      color: #ffffff;
+    main .table-box .table > :not(caption) > thead > tr > th {
+      background: #0f172a !important;
+      background-color: #0f172a !important;
+      color: #ffffff !important;
       font-weight: 600;
       border: none;
       padding: 12px 10px;
       white-space: nowrap;
     }
-    .table thead th a {
-      color: #ffffff;
-      text-decoration: none;
+    main .table-box .table > :not(caption) > thead > tr > th a,
+    main .table-box .table > :not(caption) > thead > tr > th a:visited,
+    main .table-box .table > :not(caption) > thead > tr > th a:hover,
+    main .table-box .table > :not(caption) > thead > tr > th a:focus {
+      color: #ffffff !important;
+      text-decoration: none !important;
+      border-bottom: none !important;
       display: inline-flex;
       align-items: center;
       justify-content: center;
     }
-    .table thead th a:hover {
-      color: #fbbf24;
+    main .table-box .table > :not(caption) > thead > tr > th a:hover {
+      color: #fbbf24 !important;
     }
     .product-thumb {
       width: 58px;
@@ -300,6 +307,26 @@ function renderSortIcon($col, $current_sort, $current_order) {
       background-color: #0f172a;
       border-color: #475569;
     }
+
+    /* บังคับหัวตารางให้พื้นเข้ม ชัดเจน และไม่มีเส้นขีดใต้ */
+    main .table-box table.table thead tr th,
+    main .table-box table.table thead tr th a,
+    main .table-box table.table thead tr th a:link,
+    main .table-box table.table thead tr th a:visited,
+    main .table-box table.table thead tr th a:hover,
+    main .table-box table.table thead tr th a:active,
+    main .table-box table.table thead tr th a:focus {
+      background-color: #0f172a !important;
+      color: #ffffff !important;
+      text-decoration: none !important;
+      text-decoration-line: none !important;
+      border-bottom: none !important;
+      box-shadow: none !important;
+    }
+    main .table-box table.table thead tr th a:hover,
+    main .table-box table.table thead tr th a:focus {
+      color: #fbbf24 !important;
+    }
   </style>
 </head>
 <body>
@@ -316,9 +343,14 @@ function renderSortIcon($col, $current_sort, $current_order) {
       </h2>
       <p class="text-muted small mb-0">ค้นหา กรองข้อมูล เพิ่ม ลบ และแก้ไขรายละเอียดเครื่องปรับอากาศในระบบ</p>
     </div>
-    <a href="add_product.php" class="btn btn-primary px-4 py-2 fw-bold shadow-sm">
-      <i class="bi bi-plus-lg me-1"></i> เพิ่มสินค้าใหม่
-    </a>
+    <div class="d-flex gap-2">
+      <a href="dashboard.php" class="btn btn-outline-secondary px-3 py-2 fw-semibold">
+        <i class="bi bi-arrow-left me-1"></i> แดชบอร์ด
+      </a>
+      <a href="add_product.php" class="btn btn-primary px-4 py-2 fw-bold shadow-sm">
+        <i class="bi bi-plus-lg me-1"></i> เพิ่มสินค้าใหม่
+      </a>
+    </div>
   </div>
 
   <!-- การ์ดสรุปสถานะสต็อก (กดคลิกกรองได้ทันที) -->
@@ -328,7 +360,7 @@ function renderSortIcon($col, $current_sort, $current_order) {
         <div class="d-flex justify-content-between align-items-center">
           <div>
             <div class="text-muted small fw-semibold">สินค้าทั้งหมด</div>
-            <div class="fs-4 fw-bold text-dark mt-1"><?= number_format($stats['total']) ?></div>
+            <div class="fs-4 fw-bold text-dark mt-1"><?= number_format($stats['total']) ?> <span class="fs-6 fw-normal">รุ่น</span></div>
           </div>
           <div class="rounded-3 bg-primary-subtle text-primary p-2 fs-4">
             <i class="bi bi-grid-fill"></i>
@@ -341,7 +373,7 @@ function renderSortIcon($col, $current_sort, $current_order) {
         <div class="d-flex justify-content-between align-items-center">
           <div>
             <div class="text-muted small fw-semibold">พร้อมจำหน่าย</div>
-            <div class="fs-4 fw-bold text-success mt-1"><?= number_format($stats['instock']) ?></div>
+            <div class="fs-4 fw-bold text-success mt-1"><?= number_format($stats['instock']) ?> <span class="fs-6 fw-normal">รุ่น</span></div>
           </div>
           <div class="rounded-3 bg-success-subtle text-success p-2 fs-4">
             <i class="bi bi-check-circle-fill"></i>
@@ -354,7 +386,7 @@ function renderSortIcon($col, $current_sort, $current_order) {
         <div class="d-flex justify-content-between align-items-center">
           <div>
             <div class="text-muted small fw-semibold">สต็อกเหลือน้อย (≤5)</div>
-            <div class="fs-4 fw-bold text-warning-emphasis mt-1"><?= number_format($stats['low']) ?></div>
+            <div class="fs-4 fw-bold text-warning-emphasis mt-1"><?= number_format($stats['low']) ?> <span class="fs-6 fw-normal">รุ่น</span></div>
           </div>
           <div class="rounded-3 bg-warning-subtle text-warning-emphasis p-2 fs-4">
             <i class="bi bi-exclamation-triangle-fill"></i>
@@ -367,7 +399,7 @@ function renderSortIcon($col, $current_sort, $current_order) {
         <div class="d-flex justify-content-between align-items-center">
           <div>
             <div class="text-muted small fw-semibold">สินค้าหมดสต็อก</div>
-            <div class="fs-4 fw-bold text-danger mt-1"><?= number_format($stats['out']) ?></div>
+            <div class="fs-4 fw-bold text-danger mt-1"><?= number_format($stats['out']) ?> <span class="fs-6 fw-normal">รุ่น</span></div>
           </div>
           <div class="rounded-3 bg-danger-subtle text-danger p-2 fs-4">
             <i class="bi bi-x-circle-fill"></i>
@@ -459,7 +491,7 @@ function renderSortIcon($col, $current_sort, $current_order) {
           <button type="submit" class="btn btn-primary flex-grow-1 fw-semibold">
             <i class="bi bi-funnel-fill me-1"></i> กรองข้อมูล
           </button>
-          <?php if ($search !== '' || $brand !== '' || $btu !== '' || $stock_status !== ''): ?>
+          <?php if ($has_active_filter): ?>
             <a href="manage_products.php" class="btn btn-outline-secondary" title="ล้างตัวกรอง">
               <i class="bi bi-arrow-counterclockwise"></i> ล้าง
             </a>
@@ -471,10 +503,15 @@ function renderSortIcon($col, $current_sort, $current_order) {
 
   <!-- ตารางแสดงสินค้า -->
   <div class="table-box p-3 p-md-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
       <div class="small text-muted">
         พบสินค้าทั้งหมด <strong class="text-dark"><?= number_format($total_rows) ?></strong> รายการ
       </div>
+      <?php if ($has_active_filter): ?>
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+          กำลังกรองข้อมูลอยู่
+        </span>
+      <?php endif; ?>
     </div>
 
     <div class="table-responsive">
@@ -507,12 +544,12 @@ function renderSortIcon($col, $current_sort, $current_order) {
                 ราคาขาย <?= renderSortIcon('price', $sort, $order) ?>
               </a>
             </th>
-            <th style="width: 130px;">
+            <th style="width: 135px;">
               <a href="<?= makeQueryString($page, 'stock', $next_order, $search, $brand, $btu, $stock_status) ?>">
                 คงเหลือ <?= renderSortIcon('stock', $sort, $order) ?>
               </a>
             </th>
-            <th style="width: 145px;">จัดการ</th>
+            <th style="width: 175px;">จัดการ</th>
           </tr>
         </thead>
         <tbody>
@@ -523,7 +560,7 @@ function renderSortIcon($col, $current_sort, $current_order) {
                 $stock_val = (int)$row['stock'];
               ?>
               <tr>
-                <td class="text-center fw-bold text-muted">#<?= $row['id'] ?></td>
+                <td class="text-center fw-bold text-muted">#<?= (int)$row['id'] ?></td>
                 <td class="text-center">
                   <img src="<?= $img_path ?>"
                        alt="<?= htmlspecialchars($row['name']) ?>"
@@ -560,15 +597,15 @@ function renderSortIcon($col, $current_sort, $current_order) {
                   <?php endif; ?>
                 </td>
                 <td class="text-center">
-                  <div class="btn-group btn-group-sm">
-                    <a href="edit_product.php?id=<?= $row['id'] ?>" class="btn btn-warning fw-semibold">
+                  <div class="d-inline-flex gap-1">
+                    <a href="edit_product.php?id=<?= (int)$row['id'] ?>" class="btn btn-warning btn-sm fw-semibold">
                       <i class="bi bi-pencil-square"></i> แก้ไข
                     </a>
                     <button type="button"
-                            class="btn btn-danger fw-semibold"
+                            class="btn btn-danger btn-sm fw-semibold"
                             data-bs-toggle="modal"
                             data-bs-target="#deleteProductModal"
-                            data-id="<?= $row['id'] ?>"
+                            data-id="<?= (int)$row['id'] ?>"
                             data-name="<?= htmlspecialchars($row['name'], ENT_QUOTES) ?>">
                       <i class="bi bi-trash3"></i> ลบ
                     </button>
@@ -633,7 +670,7 @@ function renderSortIcon($col, $current_sort, $current_order) {
 <!-- Modal ยืนยันการลบสินค้า (Double Confirmation 2 ขั้นตอน) -->
 <div class="modal fade" id="deleteProductModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
+    <div class="modal-content border-0 shadow-lg overflow-hidden">
       <div class="modal-header bg-danger text-white">
         <h5 class="modal-title fw-bold">
           <i class="bi bi-shield-exclamation me-1"></i> ยืนยันความปลอดภัยเพื่อลบสินค้า
@@ -646,15 +683,15 @@ function renderSortIcon($col, $current_sort, $current_order) {
 
         <div class="modal-body p-4">
           <div class="text-center mb-3">
-            <p class="text-muted mb-1">คุณกำลังจะลบเครื่องปรับอากาศรุ่นนี้ออกจากระบบ:</p>
-            <h5 id="deleteProductName" class="fw-bold text-danger"></h5>
+            <p class="text-muted small mb-1">คุณกำลังจะลบเครื่องปรับอากาศรุ่นนี้ออกจากระบบ:</p>
+            <h5 id="deleteProductName" class="fw-bold text-danger mb-0"></h5>
           </div>
 
           <div class="alert alert-danger py-2 small mb-3">
             <strong>คำเตือน:</strong> การลบจะเคลียร์ประวัติในรายการคำสั่งซื้อเดิม และลบไฟล์รูปภาพออกจากเซิร์ฟเวอร์อย่างถาวร
           </div>
 
-          <div class="mb-2">
+          <div class="mb-1">
             <label for="confirmDeleteInput" class="form-label small text-secondary fw-bold">
               พิมพ์คำว่า <span class="badge bg-dark">DELETE</span> เพื่อปลดล็อกปุ่มยืนยัน:
             </label>
@@ -662,7 +699,7 @@ function renderSortIcon($col, $current_sort, $current_order) {
           </div>
         </div>
 
-        <div class="modal-footer bg-light justify-content-center">
+        <div class="modal-footer bg-light justify-content-center gap-2">
           <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">ยกเลิก</button>
           <button type="submit" id="btnConfirmDelete" class="btn btn-danger btn-sm px-4 fw-bold" disabled>
             ยืนยันลบถาวร

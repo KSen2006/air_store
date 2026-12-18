@@ -141,7 +141,7 @@ if (!empty($search_status)) {
     $types .= 's';
 }
 
-$sql .= " ORDER BY o.created_at DESC";
+$sql .= " ORDER BY o.id DESC";
 
 $stmt = $conn->prepare($sql);
 if (!empty($params)) {
@@ -362,6 +362,7 @@ $tabs_config = [
           <?php if ($result && $result->num_rows > 0): ?>
             <?php while ($order = $result->fetch_assoc()): ?>
               <?php
+                $order_id_num = (int)$order['id'];
                 $raw_status = trim($order['status']);
                 $badge_class = match ($raw_status) {
                   'ชำระเงินแล้ว', 'paid'        => 'status-paid',
@@ -382,14 +383,16 @@ $tabs_config = [
                 }
               ?>
               <tr>
-                <td class="text-center fw-bold text-muted">#<?= $order['id'] ?></td>
+                <td class="text-center fw-bold text-muted" data-order="<?= $order_id_num ?>">#<?= $order_id_num ?></td>
                 <td class="fw-semibold text-dark">
                   <i class="bi bi-person-circle text-secondary me-1"></i><?= htmlspecialchars($order['username']) ?>
                 </td>
                 <td class="text-center">
                   <span class="badge badge-status <?= $badge_class ?>"><?= htmlspecialchars($raw_status) ?></span>
                 </td>
-                <td class="text-end fw-bold text-danger"><?= number_format((float)$order['total_price'], 2) ?> ฿</td>
+                <td class="text-end fw-bold text-danger" data-order="<?= (float)$order['total_price'] ?>">
+                  <?= number_format((float)$order['total_price'], 2) ?> ฿
+                </td>
 
                 <td class="text-center">
                   <?php if (!empty($order['shipping_address'])): ?>
@@ -403,12 +406,14 @@ $tabs_config = [
                   <?php endif; ?>
                 </td>
 
-                <td class="text-center text-muted small"><?= date('d/m/Y H:i', strtotime($order['created_at'])) ?></td>
+                <td class="text-center text-muted small" data-order="<?= strtotime($order['created_at']) ?>">
+                  <?= date('d/m/Y H:i', strtotime($order['created_at'])) ?>
+                </td>
 
                 <td class="text-center">
                   <?php if (!empty($slip_url)): ?>
                     <button type="button" class="btn btn-sm btn-outline-info show-slip-btn"
-                            data-order-id="<?= $order['id'] ?>"
+                            data-order-id="<?= $order_id_num ?>"
                             data-slip-url="<?= $slip_url ?>">
                       <i class="bi bi-receipt me-1"></i>ดูสลิป
                     </button>
@@ -419,11 +424,11 @@ $tabs_config = [
 
                 <td class="text-center">
                   <div class="btn-group btn-group-sm">
-                    <a href="view_order.php?id=<?= $order['id'] ?>" class="btn btn-info text-white fw-semibold">
+                    <a href="view_order.php?id=<?= $order_id_num ?>" class="btn btn-info text-white fw-semibold">
                       <i class="bi bi-eye"></i> รายละเอียด
                     </a>
                     <button type="button" class="btn btn-warning fw-semibold update-status-btn"
-                            data-order-id="<?= $order['id'] ?>"
+                            data-order-id="<?= $order_id_num ?>"
                             data-current-status="<?= htmlspecialchars($raw_status) ?>">
                       <i class="bi bi-sliders"></i> ปรับสถานะ
                     </button>
@@ -540,6 +545,7 @@ $tabs_config = [
     $('#ordersTable').DataTable({
       "searching": false,
       "pageLength": 10,
+      "order": [[0, "desc"]],
       "language": {
         "lengthMenu": "แสดง _MENU_ รายการต่อหน้า",
         "zeroRecords": "ไม่พบข้อมูลคำสั่งซื้อที่ค้นหา",

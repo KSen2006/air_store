@@ -12,15 +12,15 @@ if ($email === '') {
 $msg = '';
 $err = '';
 
-// กดปุ่มขอส่งรหัส OTP ใหม่
+// กดปุ่มขอส่งรหัส OTP ใหม่ (เลือกแถวที่ยังไม่ยืนยันตัวตน is_verified = 0 ตัวล่าสุดของอีเมลนี้)
 if (isset($_POST['resend_otp'])) {
-    $stmt = $conn->prepare("SELECT id, username, is_verified FROM users WHERE email = ? LIMIT 1");
+    $stmt = $conn->prepare("SELECT id, username, is_verified FROM users WHERE email = ? AND COALESCE(is_verified, 0) = 0 ORDER BY id DESC LIMIT 1");
     $stmt->bind_param("s", $email);
     $stmt->execute();
     $u = $stmt->get_result()->fetch_assoc();
     $stmt->close();
 
-    if ($u && (int)$u['is_verified'] === 0) {
+    if ($u) {
         $new_otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $new_exp = date('Y-m-d H:i:s', strtotime('+10 minutes'));
 
@@ -36,37 +36,77 @@ if (isset($_POST['resend_otp'])) {
             unset($_SESSION['demo_otp_preview']);
         }
         $msg = "ส่งรหัส OTP ชุดใหม่ไปยังอีเมลเรียบร้อยแล้ว";
+    } else {
+        $err = "ไม่พบบัญชีที่รอยืนยัน OTP สำหรับอีเมลนี้";
     }
 }
 
-// กดปุ่มยืนยันรหัส OTP 6 หลัก
+// กดปุ่มยืนยันรหัส OTP 6 หลัก (ค้นหาแถวที่ยังไม่ยืนยันและรหัส OTP ตรงกับที่กรอก)
 if (isset($_POST['verify_code'])) {
     $input_otp = trim($_POST['otp'] ?? '');
 
-    $stmt = $conn->prepare("SELECT id, is_verified, verify_otp, otp_expires_at FROM users WHERE email = ? LIMIT 1");
+    $stmt = $conn->prepare("SELECT id, is_verified, verify_otp, otp_expires_at FROM users WHERE email = ? AND COALESCE(is_verified, 0) = 0 ORDER BY id DESC");
     $stmt->bind_param("s", $email);
     $stmt->execute();
-    $user = $stmt->get_result()->fetch_assoc();
+    $pending_rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $stmt->close();
 
-    if (!$user) {
-        $err = "ไม่พบบัญชีอีเมลนี้ในระบบ";
-    } elseif ((int)$user['is_verified'] === 1) {
-        header("Location: login.php?verified=1");
-        exit();
-    } elseif ($input_otp !== $user['verify_otp']) {
-        $err = "รหัส OTP ไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง";
-    } elseif (strtotime($user['otp_expires_at']) < time()) {
-        $err = "รหัส OTP หมดอายุแล้ว กรุณากดขอรหัสใหม่อีกครั้ง";
-    } else {
-        $up = $conn->prepare("UPDATE users SET is_verified = 1, verify_otp = NULL, otp_expires_at = NULL WHERE id = ?");
-        $up->bind_param("i", $user['id']);
-        $up->execute();
-        $up->close();
+    if (empty($pending_rows)) {
+        // ตรวจสอบว่ามีบัญชีที่ยืนยันแล้วอยู่หรือไม่
+        $chk_v = $conn->prepare("SELECT id FROM users WHERE email = ? AND is_verified = 1 LIMIT 1");
+        $chk_v->bind_param("s", $email);
+        $chk_v->execute();
+        $has_verified = ($chk_v->get_result()->num_rows > 0);
+        $chk_v->close();
 
-        unset($_SESSION['pending_verify_email'], $_SESSION['demo_otp_preview']);
-        header("Location: login.php?verified=1");
-        exit();
+        if ($has_verified) {
+            unset($_SESSION['pending_verify_email'], $_SESSION['demo_otp_preview']);
+            header("Location: login.php?verified=1");
+            exit();
+        } else {
+            $err = "ไม่พบบัญชีอีเมลนี้ในระบบ";
+        }
+    } else {
+        $matched_row = null;
+        $any_expired = false;
+
+        foreach ($pending_rows as $row) {
+            if ((string)$input_otp === (string)($row['verify_otp'] ?? '')) {
+                if (!empty($row['otp_expires_at']) && strtotime($row['otp_expires_at']) < time()) {
+                    $any_expired = true;
+                } else {
+                    $matched_row = $row;
+                    break;
+                }
+            }
+        }
+
+        if ($matched_row !== null) {
+            $up = $conn->prepare("UPDATE users SET is_verified = 1, verify_otp = NULL, otp_expires_at = NULL WHERE id = ?");
+            $up->bind_param("i", $matched_row['id']);
+            $up->execute();
+            $up->close();
+
+            unset($_SESSION['pending_verify_email'], $_SESSION['demo_otp_preview']);
+            header("Location: login.php?verified=1");
+            exit();
+        } elseif ($any_expired) {
+            $err = "รหัส OTP หมดอายุแล้ว กรุณากดขอรหัสใหม่อีกครั้ง";
+        } else {
+            $err = "รหัส OTP ไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง";
+        }
+    }
+}
+
+// ดึงรหัส OTP ล่าสุดของแถวที่ยังไม่ยืนยันมาแสดงในโหมดทดสอบหากยังไม่มีใน session
+if (empty($_SESSION['demo_otp_preview'])) {
+    $q_otp = $conn->prepare("SELECT verify_otp FROM users WHERE email = ? AND COALESCE(is_verified, 0) = 0 AND verify_otp IS NOT NULL ORDER BY id DESC LIMIT 1");
+    $q_otp->bind_param("s", $email);
+    $q_otp->execute();
+    $otp_row = $q_otp->get_result()->fetch_assoc();
+    $q_otp->close();
+    if ($otp_row && !empty($otp_row['verify_otp'])) {
+        $_SESSION['demo_otp_preview'] = $otp_row['verify_otp'];
     }
 }
 ?>
@@ -105,7 +145,7 @@ if (isset($_POST['verify_code'])) {
           <strong class="text-primary"><?= htmlspecialchars($email) ?></strong>
         </p>
 
-        <!-- กล่องจำลองข้อความอีเมลเมื่อทดสอบบน Localhost (กรณี SMTP ยังไม่ได้ต่อเน็ตหรือไม่ได้ใส่ PHPMailer) -->
+        <!-- กล่องจำลองข้อความอีเมลเมื่อทดสอบบน Localhost -->
         <?php if (!empty($_SESSION['demo_otp_preview'])): ?>
           <div class="alert alert-info border-info small text-start mb-3">
             <div class="fw-bold mb-1"><i class="bi bi-terminal-fill me-1"></i> โหมดทดสอบ Localhost (จำลองกล่องจดหมาย):</div>

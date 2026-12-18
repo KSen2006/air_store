@@ -31,6 +31,25 @@ if (isset($_SESSION['user_id']) && isset($conn) && $conn instanceof mysqli) {
         $nav_cart_count = (int)$row_c['total_qty'];
     }
 }
+
+// นับตัวเลขแจ้งเตือนสำหรับเมนู Admin บนหน้าบ้าน
+$front_pending_orders = 0;
+$front_low_stock      = 0;
+$front_unread_msgs    = 0;
+if (isset($_SESSION['role']) && $_SESSION['role'] === 'admin' && isset($conn) && $conn instanceof mysqli) {
+    $r1 = @$conn->query("SELECT COUNT(*) AS c FROM orders WHERE status = 'รอตรวจสอบ'");
+    if ($r1) $front_pending_orders = (int)($r1->fetch_assoc()['c'] ?? 0);
+
+    $r2 = @$conn->query("SELECT COUNT(*) AS c FROM products WHERE stock <= 5");
+    if ($r2) $front_low_stock = (int)($r2->fetch_assoc()['c'] ?? 0);
+
+    $chk_m = @$conn->query("SHOW TABLES LIKE 'contact_messages'");
+    if ($chk_m && $chk_m->num_rows > 0) {
+        $r3 = @$conn->query("SELECT COUNT(*) AS c FROM contact_messages WHERE status = 'unread'");
+        if ($r3) $front_unread_msgs = (int)($r3->fetch_assoc()['c'] ?? 0);
+    }
+}
+$front_admin_alerts = $front_pending_orders + $front_low_stock + $front_unread_msgs;
 ?>
 <!-- โหลดธีมกลาง Modern UI -->
 <link rel="stylesheet" href="assets/css/theme.css?v=<?= time() ?>">
@@ -124,19 +143,60 @@ if (isset($_SESSION['user_id']) && isset($conn) && $conn instanceof mysqli) {
         <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'admin'): ?>
           <li class="nav-item dropdown position-relative" id="frontAdminDropdownWrapper">
             <button type="button"
-                    class="nav-link dropdown-toggle text-warning fw-semibold text-nowrap px-2 bg-transparent border-0"
+                    class="nav-link dropdown-toggle text-warning fw-semibold text-nowrap px-2 bg-transparent border-0 d-inline-flex align-items-center"
                     id="frontAdminNavBtn"
                     aria-expanded="false">
               <i class="bi bi-gear-fill me-1"></i>จัดการระบบ
+              <?php if ($front_admin_alerts > 0): ?>
+                <span class="badge rounded-pill bg-danger ms-1"><?= $front_admin_alerts ?></span>
+              <?php endif; ?>
             </button>
-            <ul class="dropdown-menu shadow-lg border-0 rounded-3 mt-2" id="frontAdminNavMenu" style="z-index: 1060; min-width: 210px;">
-              <li><a class="dropdown-item py-2" href="admin/dashboard.php"><i class="bi bi-speedometer2 me-2 text-primary"></i>หน้าหลัก Admin</a></li>
-              <li><a class="dropdown-item py-2" href="admin/manage_products.php"><i class="bi bi-snow2 me-2 text-info"></i>จัดการสินค้า</a></li>
-              <li><a class="dropdown-item py-2" href="admin/manage_orders.php"><i class="bi bi-receipt me-2 text-success"></i>จัดการคำสั่งซื้อ</a></li>
-              <li><a class="dropdown-item py-2" href="admin/manage_users.php"><i class="bi bi-people me-2 text-warning"></i>จัดการผู้ใช้งาน</a></li>
+            <ul class="dropdown-menu shadow-lg border-0 rounded-3 mt-2" id="frontAdminNavMenu" style="z-index: 1060; min-width: 235px;">
+              <li>
+                <a class="dropdown-item py-2" href="admin/dashboard.php">
+                  <i class="bi bi-speedometer2 me-2 text-primary"></i>หน้าหลัก Admin
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item d-flex justify-content-between align-items-center py-2" href="admin/manage_products.php">
+                  <span><i class="bi bi-snow2 me-2 text-info"></i>จัดการสินค้า</span>
+                  <?php if ($front_low_stock > 0): ?>
+                    <span class="badge rounded-pill bg-warning text-dark"><?= $front_low_stock ?></span>
+                  <?php endif; ?>
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item d-flex justify-content-between align-items-center py-2" href="admin/manage_orders.php">
+                  <span><i class="bi bi-receipt me-2 text-success"></i>จัดการคำสั่งซื้อ</span>
+                  <?php if ($front_pending_orders > 0): ?>
+                    <span class="badge rounded-pill bg-danger"><?= $front_pending_orders ?></span>
+                  <?php endif; ?>
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item d-flex justify-content-between align-items-center py-2" href="admin/messages.php">
+                  <span><i class="bi bi-envelope-exclamation me-2 text-primary"></i>ข้อความลูกค้า</span>
+                  <?php if ($front_unread_msgs > 0): ?>
+                    <span class="badge rounded-pill bg-primary"><?= $front_unread_msgs ?></span>
+                  <?php endif; ?>
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item py-2" href="admin/manage_users.php">
+                  <i class="bi bi-people me-2 text-warning"></i>จัดการผู้ใช้งาน
+                </a>
+              </li>
               <li><hr class="dropdown-divider"></li>
-              <li><a class="dropdown-item py-2" href="admin/report_orders.php"><i class="bi bi-graph-up-arrow me-2 text-danger"></i>รายงานยอดขาย</a></li>
-              <li><a class="dropdown-item py-2" href="admin/store_settings.php"><i class="bi bi-shop me-2 text-secondary"></i>ตั้งค่าร้านค้า</a></li>
+              <li>
+                <a class="dropdown-item py-2" href="admin/report_orders.php">
+                  <i class="bi bi-graph-up-arrow me-2 text-danger"></i>รายงานยอดขาย
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item py-2" href="admin/store_settings.php">
+                  <i class="bi bi-shop me-2 text-secondary"></i>ตั้งค่าร้านค้า
+                </a>
+              </li>
             </ul>
           </li>
         <?php endif; ?>

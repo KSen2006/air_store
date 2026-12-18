@@ -115,7 +115,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     exit();
 }
 
-// 2A. จัดการแก้ไขอีเมลแยกเฉพาะส่วน (บังคับยืนยัน OTP อีเมลใหม่ทุกครั้ง เพื่อป้องกันข้อมูลผิดพลาด)
+// 2A. จัดการแก้ไขอีเมลแยกเฉพาะส่วน (บังคับยืนยัน OTP อีเมลใหม่ทุกครั้ง และไม่บล็อกอีเมลซ้ำ/ไม่ทับบัญชีอื่น)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_email') {
     $target_user_id  = (int)($_POST['target_user_id'] ?? 0);
     $new_email       = trim($_POST['new_email'] ?? '');
@@ -154,21 +154,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 if (!filter_var($new_email, FILTER_VALIDATE_EMAIL)) {
                     $auth_ok = false;
                     $err = "รูปแบบอีเมลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง";
-                } else {
-                    $stmt_dup = $conn->prepare("SELECT id FROM users WHERE email = ? AND id != ? LIMIT 1");
-                    $stmt_dup->bind_param("si", $new_email, $target_user_id);
-                    $stmt_dup->execute();
-                    if ($stmt_dup->get_result()->num_rows > 0) {
-                        $auth_ok = false;
-                        $err = "อีเมลนี้ถูกใช้งานโดยบัญชีอื่นในระบบแล้ว";
-                    }
-                    $stmt_dup->close();
                 }
             }
 
             if ($auth_ok) {
                 if ($new_email === '') {
-                    // กรณีลบอีเมลออกจากบัญชี
+                    // กรณีลบอีเมลออกจากบัญชีเป้าหมายเท่านั้น
                     $set_parts = ["email = NULL"];
                     if ($has_verified_col) $set_parts[] = "is_verified = 0";
                     if ($has_otp_col)      $set_parts[] = "verify_otp = NULL";
@@ -185,7 +176,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                         $err = "เกิดข้อผิดพลาดในการลบอีเมล: " . $conn->error;
                     }
                 } else {
-                    // กรณีเพิ่ม/เปลี่ยนอีเมลใหม่ -> บังคับสถานะเป็นรอยืนยัน OTP (is_verified = 0) และส่งรหัส OTP ไปยังอีเมลใหม่
+                    // กรณีเพิ่ม/เปลี่ยนอีเมลใหม่เฉพาะบัญชีเป้าหมาย -> บังคับสถานะเป็นรอยืนยัน OTP (is_verified = 0)
                     $otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
                     $otp_expires_at = date('Y-m-d H:i:s', strtotime('+10 minutes'));
 

@@ -15,6 +15,27 @@ if (isset($conn) && $conn instanceof mysqli) {
         $admin_nav_logo = $row_admin_nav['logo'] ?? '';
     }
 }
+
+// นับตัวเลขแจ้งเตือนสำหรับแถบเมนู Admin
+$nav_pending_orders = 0;
+$nav_low_stock      = 0;
+$nav_unread_msgs    = 0;
+
+if (isset($conn) && $conn instanceof mysqli && isset($_SESSION['role']) && $_SESSION['role'] === 'admin') {
+    $r1 = @$conn->query("SELECT COUNT(*) AS c FROM orders WHERE status = 'รอตรวจสอบ'");
+    if ($r1) $nav_pending_orders = (int)($r1->fetch_assoc()['c'] ?? 0);
+
+    $r2 = @$conn->query("SELECT COUNT(*) AS c FROM products WHERE stock <= 5");
+    if ($r2) $nav_low_stock = (int)($r2->fetch_assoc()['c'] ?? 0);
+
+    $chk_m = @$conn->query("SHOW TABLES LIKE 'contact_messages'");
+    if ($chk_m && $chk_m->num_rows > 0) {
+        $r3 = @$conn->query("SELECT COUNT(*) AS c FROM contact_messages WHERE status = 'unread'");
+        if ($r3) $nav_unread_msgs = (int)($r3->fetch_assoc()['c'] ?? 0);
+    }
+}
+
+$nav_admin_total_alerts = $nav_pending_orders + $nav_low_stock + $nav_unread_msgs;
 ?>
 <!-- โหลดธีมกลาง Modern UI (เพิ่ม ?v=time() เพื่อป้องกันเบราว์เซอร์จำแคช CSS เก่า) -->
 <link rel="stylesheet" href="../assets/css/theme.css?v=<?= time() ?>">
@@ -82,19 +103,60 @@ if (isset($conn) && $conn instanceof mysqli) {
         <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'admin'): ?>
           <li class="nav-item dropdown position-relative" id="adminDropdownWrapper">
             <button type="button"
-                    class="nav-link dropdown-toggle text-warning fw-semibold text-nowrap px-2 bg-transparent border-0"
+                    class="nav-link dropdown-toggle text-warning fw-semibold text-nowrap px-2 bg-transparent border-0 d-inline-flex align-items-center"
                     id="adminNavBtn"
                     aria-expanded="false">
               <i class="bi bi-gear-fill me-1"></i>จัดการระบบ
+              <?php if ($nav_admin_total_alerts > 0): ?>
+                <span class="badge rounded-pill bg-danger ms-1"><?= $nav_admin_total_alerts ?></span>
+              <?php endif; ?>
             </button>
-            <ul class="dropdown-menu shadow-lg border-0 rounded-3 mt-2" id="adminNavMenu" style="z-index: 1060; min-width: 215px;">
-              <li><a class="dropdown-item py-2 <?= $current_admin_page === 'dashboard.php' ? 'active' : '' ?>" href="dashboard.php"><i class="bi bi-speedometer2 me-2 text-primary"></i>หน้าหลัก Admin</a></li>
-              <li><a class="dropdown-item py-2 <?= $current_admin_page === 'manage_products.php' ? 'active' : '' ?>" href="manage_products.php"><i class="bi bi-snow2 me-2 text-info"></i>จัดการสินค้า</a></li>
-              <li><a class="dropdown-item py-2 <?= $current_admin_page === 'manage_orders.php' ? 'active' : '' ?>" href="manage_orders.php"><i class="bi bi-receipt me-2 text-success"></i>จัดการคำสั่งซื้อ</a></li>
-              <li><a class="dropdown-item py-2 <?= $current_admin_page === 'manage_users.php' ? 'active' : '' ?>" href="manage_users.php"><i class="bi bi-people me-2 text-warning"></i>จัดการผู้ใช้งาน</a></li>
+            <ul class="dropdown-menu shadow-lg border-0 rounded-3 mt-2" id="adminNavMenu" style="z-index: 1060; min-width: 235px;">
+              <li>
+                <a class="dropdown-item py-2 <?= $current_admin_page === 'dashboard.php' ? 'active' : '' ?>" href="dashboard.php">
+                  <i class="bi bi-speedometer2 me-2 text-primary"></i>หน้าหลัก Admin
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item d-flex justify-content-between align-items-center py-2 <?= $current_admin_page === 'manage_products.php' ? 'active' : '' ?>" href="manage_products.php">
+                  <span><i class="bi bi-snow2 me-2 text-info"></i>จัดการสินค้า</span>
+                  <?php if ($nav_low_stock > 0): ?>
+                    <span class="badge rounded-pill bg-warning text-dark"><?= $nav_low_stock ?></span>
+                  <?php endif; ?>
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item d-flex justify-content-between align-items-center py-2 <?= $current_admin_page === 'manage_orders.php' ? 'active' : '' ?>" href="manage_orders.php">
+                  <span><i class="bi bi-receipt me-2 text-success"></i>จัดการคำสั่งซื้อ</span>
+                  <?php if ($nav_pending_orders > 0): ?>
+                    <span class="badge rounded-pill bg-danger"><?= $nav_pending_orders ?></span>
+                  <?php endif; ?>
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item d-flex justify-content-between align-items-center py-2 <?= $current_admin_page === 'messages.php' ? 'active' : '' ?>" href="messages.php">
+                  <span><i class="bi bi-envelope-exclamation me-2 text-primary"></i>ข้อความลูกค้า</span>
+                  <?php if ($nav_unread_msgs > 0): ?>
+                    <span class="badge rounded-pill bg-primary"><?= $nav_unread_msgs ?></span>
+                  <?php endif; ?>
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item py-2 <?= $current_admin_page === 'manage_users.php' ? 'active' : '' ?>" href="manage_users.php">
+                  <i class="bi bi-people me-2 text-warning"></i>จัดการผู้ใช้งาน
+                </a>
+              </li>
               <li><hr class="dropdown-divider"></li>
-              <li><a class="dropdown-item py-2 <?= $current_admin_page === 'report_orders.php' ? 'active' : '' ?>" href="report_orders.php"><i class="bi bi-graph-up-arrow me-2 text-danger"></i>รายงานยอดขาย</a></li>
-              <li><a class="dropdown-item py-2 <?= $current_admin_page === 'store_settings.php' ? 'active' : '' ?>" href="store_settings.php"><i class="bi bi-shop me-2 text-secondary"></i>ตั้งค่าร้านค้า</a></li>
+              <li>
+                <a class="dropdown-item py-2 <?= $current_admin_page === 'report_orders.php' ? 'active' : '' ?>" href="report_orders.php">
+                  <i class="bi bi-graph-up-arrow me-2 text-danger"></i>รายงานยอดขาย
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item py-2 <?= $current_admin_page === 'store_settings.php' ? 'active' : '' ?>" href="store_settings.php">
+                  <i class="bi bi-shop me-2 text-secondary"></i>ตั้งค่าร้านค้า
+                </a>
+              </li>
             </ul>
           </li>
         <?php endif; ?>

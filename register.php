@@ -47,38 +47,59 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $errors[] = "รหัสผ่านและยืนยันรหัสผ่านไม่ตรงกัน";
     }
 
-    // ตรวจสอบว่าชื่อผู้ใช้หรืออีเมลซ้ำหรือไม่
-    if (empty($errors)) {
-        $stmt = $conn->prepare("SELECT id, username, email, is_verified FROM users WHERE username = ? OR email = ? LIMIT 1");
-        $stmt->bind_param("ss", $username, $email);
-        $stmt->execute();
-        $result = $stmt->get_result();
+    // ตรวจสอบเฉพาะบัญชีที่ยืนยัน OTP แล้ว (is_verified = 1) เท่านั้นที่นับเป็นสมาชิก
+    $pending_row_id = null;
 
-        if ($row = $result->fetch_assoc()) {
-            if (strcasecmp($row['username'], $username) === 0) {
-                $errors[] = "ชื่อผู้ใช้นี้ถูกใช้งานแล้ว กรุณาใช้ชื่ออื่น";
-            }
-            if (strcasecmp($row['email'], $email) === 0) {
-                $errors[] = "อีเมลนี้ถูกลงทะเบียนไว้ในระบบแล้ว";
-            }
+    if (empty($errors)) {
+        // 1) เช็กว่า username ซ้ำกับสมาชิกที่ยืนยันตัวตนแล้ว (is_verified = 1) หรือไม่
+        $stmt = $conn->prepare("SELECT id FROM users WHERE username = ? AND is_verified = 1 LIMIT 1");
+        $stmt->bind_param("s", $username);
+        $stmt->execute();
+        if ($stmt->get_result()->num_rows > 0) {
+            $username_messages = [
+                "ไม่สามารถใช้ชื่อผู้ใช้นี้ได้ กรุณาเปลี่ยนชื่อผู้ใช้ใหม่",
+                "ไม่สามารถดำเนินการสมัครด้วยชื่อผู้ใช้นี้ได้"
+            ];
+            $errors[] = $username_messages[array_rand($username_messages)];
         }
         $stmt->close();
     }
 
-    // บันทึกข้อมูลสมาชิกใหม่ (ยังไม่เปิดใช้งาน จนกว่าจะยืนยัน OTP ทางอีเมล)
     if (empty($errors)) {
-        $role = 'customer';
-        $is_verified = 0;
+        // 2) หากมีแถวที่ยังไม่ยืนยัน OTP (is_verified = 0) ที่ใช้ username หรือ email เดียวกัน ให้ดึงมาอัปเดตต่อ
+        $stmt = $conn->prepare("SELECT id FROM users WHERE (username = ? OR email = ?) AND is_verified = 0 ORDER BY id ASC LIMIT 1");
+        $stmt->bind_param("ss", $username, $email);
+        $stmt->execute();
+        $res_pending = $stmt->get_result();
+        if ($row_pending = $res_pending->fetch_assoc()) {
+            $pending_row_id = (int)$row_pending['id'];
+        }
+        $stmt->close();
+    }
+
+    // บันทึกสมาชิกใหม่ หรืออัปเดตแถวที่ยังไม่ยืนยัน OTP เพื่อส่งรหัสใหม่
+    if (empty($errors)) {
         $otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $otp_expires_at = date('Y-m-d H:i:s', strtotime('+10 minutes'));
         $encrypted_password = encryptUserPassword($password);
 
-        $stmt = $conn->prepare("INSERT INTO users (username, email, password, role, is_verified, verify_otp, otp_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
-        $stmt->bind_param("ssssiss", $username, $email, $encrypted_password, $role, $is_verified, $otp, $otp_expires_at);
-
-        if ($stmt->execute()) {
+        if ($pending_row_id !== null) {
+            $stmt = $conn->prepare("UPDATE users SET username = ?, email = ?, password = ?, verify_otp = ?, otp_expires_at = ? WHERE id = ? AND is_verified = 0");
+            $stmt->bind_param("sssssi", $username, $email, $encrypted_password, $otp, $otp_expires_at, $pending_row_id);
+            $ok = $stmt->execute();
+            $err_msg = $conn->error;
             $stmt->close();
+        } else {
+            $role = 'customer';
+            $is_verified = 0;
+            $stmt = $conn->prepare("INSERT INTO users (username, email, password, role, is_verified, verify_otp, otp_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
+            $stmt->bind_param("ssssiss", $username, $email, $encrypted_password, $role, $is_verified, $otp, $otp_expires_at);
+            $ok = $stmt->execute();
+            $err_msg = $conn->error;
+            $stmt->close();
+        }
 
+        if ($ok) {
             // ส่งรหัสยืนยันตัวตนไปยังอีเมล
             $mail_res = sendVerificationEmail($email, $username, $otp);
 
@@ -90,7 +111,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             header("Location: verify_email.php");
             exit();
         } else {
-            $errors[] = "เกิดข้อผิดพลาดในการลงทะเบียน: " . $conn->error;
+            $errors[] = "เกิดข้อผิดพลาดในการลงทะเบียน: " . $err_msg;
         }
     }
 }
